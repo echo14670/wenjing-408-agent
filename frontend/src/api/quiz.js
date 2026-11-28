@@ -17,6 +17,7 @@ export async function fetchQuiz(quizId, opts = {}) {
   const raw = await request({
     url: quizPath(quizId),
     method: 'GET',
+    params: opts.version ? { version: opts.version } : undefined,
     timeout: opts.timeout ?? 10000,
     signal: opts.signal
   })
@@ -27,6 +28,14 @@ export async function fetchQuiz(quizId, opts = {}) {
       code: 'QUIZ_EMPTY',
       message: '题组没有可作答的题目',
       detail: '后端返回的题组为空或缺少题干，请稍后重试。'
+    }
+  }
+  if (opts.version && raw?.version !== opts.version) {
+    throw {
+      kind: 'unknown',
+      code: 'QUIZ_VERSION_MISMATCH',
+      message: '无法读取原作答版本的题面',
+      detail: '本机作答已保留，请重试或返回后开始新的作答。'
     }
   }
   return quiz

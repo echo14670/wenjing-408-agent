@@ -91,6 +91,12 @@ def test_submit_wrong_version_rejected(client: TestClient):
     assert resp.json()["detail"]["code"] == "version_mismatch"
 
 
+def test_unknown_sheet_version_is_rejected(client: TestClient):
+    response = client.get("/api/quiz/co-memory-01", params={"version": "99"})
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "version_mismatch"
+
+
 def test_unknown_quiz_not_found(client: TestClient):
     resp = client.get("/api/quiz/nope")
     assert resp.status_code == 404
@@ -112,11 +118,17 @@ def test_new_deployment_still_accepts_old_sheet(client: TestClient, quiz_catalog
     quiz_set = catalog["co-memory-01"]
     v2 = deepcopy(quiz_set["versions"]["1"])
     v2["questions"][1]["answer"] = "B"
+    v2["questions"][1]["stem"] = "新版题干"
     quiz_set["versions"]["2"] = v2
     quiz_set["current_version"] = "2"
     quiz_catalog.write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
 
     assert client.get("/api/quiz/co-memory-01").json()["version"] == "2"
+    old_sheet = client.get("/api/quiz/co-memory-01", params={"version": "1"})
+    assert old_sheet.status_code == 200
+    assert old_sheet.json()["version"] == "1"
+    assert old_sheet.json()["questions"][1]["stem"] != "新版题干"
+    assert all("answer" not in q and "solution" not in q for q in old_sheet.json()["questions"])
     assert _submit(client, version="2").json()["score"] == 3
     old = _submit(client)
     assert old.status_code == 200

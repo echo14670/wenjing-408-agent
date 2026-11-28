@@ -46,32 +46,32 @@ const isSubmitted = computed(() => attempt.value?.status === ATTEMPT_STATUS.subm
 const result = computed(() => attempt.value?.result ?? null)
 const canSubmit = computed(() => phase.value === 'answering' && answeredCount.value === questions.value.length)
 
-async function init() {
+async function init(attemptId = props.attemptId) {
   const seq = ++requestSeq
   phase.value = 'loading'
   loadError.value = null
   submitError.value = null
   missingHint.value = ''
+  const wanted = attemptId ? quizStore.getAttempt(attemptId) : null
+  // 指定 ID 不存在时不静默新建，避免学习记录点开变成另一份作答。
+  if (attemptId && !wanted) {
+    loadError.value = {
+      message: '这条作答记录在当前浏览器中不可用',
+      detail: '换一台设备或清理过浏览器数据后，本机草稿与成绩无法找回。可以重新做一套。'
+    }
+    phase.value = 'error'
+    return
+  }
+  if (wanted && wanted.quizId !== props.quizId) {
+    loadError.value = { message: '这条作答属于另一套题组', detail: '请从对应的题组入口打开。' }
+    phase.value = 'error'
+    return
+  }
+
   try {
-    const loaded = await fetchQuiz(props.quizId)
+    const loaded = await fetchQuiz(props.quizId, { version: wanted?.version })
     if (seq !== requestSeq) return
     quiz.value = loaded
-
-    const wanted = props.attemptId ? quizStore.getAttempt(props.attemptId) : null
-    // 指定 ID 不存在时不静默新建，避免学习记录点开变成另一份作答
-    if (props.attemptId && !wanted) {
-      loadError.value = {
-        message: '这条作答记录在当前浏览器中不可用',
-        detail: '换一台设备或清理过浏览器数据后，本机草稿与成绩无法找回。可以重新做一套。'
-      }
-      phase.value = 'error'
-      return
-    }
-    if (wanted && wanted.quizId !== props.quizId) {
-      loadError.value = { message: '这条作答属于另一套题组', detail: '请从对应的题组入口打开。' }
-      phase.value = 'error'
-      return
-    }
     attempt.value = wanted ?? quizStore.createAttempt({
       quizId: loaded.quizId,
       version: loaded.version,
@@ -125,18 +125,8 @@ async function submit() {
 }
 
 function redo() {
-  if (!quiz.value) return
-  attempt.value = quizStore.createAttempt({
-    quizId: quiz.value.quizId,
-    version: quiz.value.version,
-    title: quiz.value.title,
-    questionCount: quiz.value.questions.length
-  })
-  quizStore.setCurrent(attempt.value.attemptId)
-  submitError.value = null
-  missingHint.value = ''
-  phase.value = 'answering'
-  emit('attempt-change', attempt.value.attemptId)
+  // 重做取得当前版本。原作答仍按当时的版本保留。
+  void init('')
 }
 
 function openAttempt(id) {
@@ -166,7 +156,7 @@ init()
     <div v-else-if="phase === 'error'" class="wb-notice wb-warning" role="alert">
       {{ loadError?.message || '题组加载失败' }}
       <span v-if="loadError?.detail"> · {{ loadError.detail }}</span>
-      <button type="button" class="wb-link" @click="init">重试</button>
+      <button type="button" class="wb-link" @click="init()">重试</button>
       <button v-if="loadError?.message?.includes('不可用')" type="button" class="wb-link" @click="emit('attempt-change', '')">开始新作答</button>
     </div>
 

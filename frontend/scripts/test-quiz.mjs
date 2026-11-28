@@ -100,6 +100,27 @@ try {
   check('4c 未作答显示未作答', quiz.resultLabel({ selected: '', isCorrect: false }) === '未作答')
   check('4d 状态常量稳定', quiz.ATTEMPT_STATUS.draft === 'draft' && quiz.ATTEMPT_STATUS.submitted === 'submitted')
 
+  const { fetchQuiz } = await mod('api/quiz.js')
+  const { http } = await mod('api/client.js')
+  const savedAdapter = http.defaults.adapter
+  let requestedVersion
+  let servedVersion = '1'
+  http.defaults.adapter = async config => {
+    requestedVersion = config.params?.version
+    return { data: { ...RAW_QUIZ, version: servedVersion }, status: 200, statusText: 'OK', headers: {}, config }
+  }
+  try {
+    const oldSheet = await fetchQuiz('co-memory-01', { version: '1' })
+    check('恢复旧卷时请求原版本', requestedVersion === '1' && oldSheet.version === '1')
+    servedVersion = '2'
+    const versionError = await fetchQuiz('co-memory-01', { version: '1' }).then(() => null, error => error)
+    check('恢复时拒绝与请求不同的题面版本', versionError?.code === 'QUIZ_VERSION_MISMATCH')
+    const newSheet = await fetchQuiz('co-memory-01')
+    check('新作答读取当前版本', requestedVersion === undefined && newSheet.version === '2')
+  } finally {
+    http.defaults.adapter = savedAdapter
+  }
+
   console.log('\n[5] 路由入口')
   const routes = await mod('constants/routes.js')
   check('5a 小测路径登记', routes.PATH.quiz === '/quiz')
