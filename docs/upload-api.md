@@ -41,6 +41,16 @@
 | 允许的扩展名 | 见上表 | `.env` 的 `ALLOWED_UPLOAD_EXTENSIONS`（逗号分隔） |
 | 超限 / 空文件 / 不支持类型 | 返回 413 / 400 / 415 | 见下方失败样例 |
 | 单页失败 | 不影响其他页 | 成功页正常输出，失败页进 `failure_details` |
+| 提取等待上限 | 60 秒 | `.env` 的 `PARSE_TIMEOUT_SECONDS`；超时返回 504 `parse_timeout` |
+| 受控慢响应钩子 | 关闭 | `.env` 的 `PARSE_TEST_HOOK_ENABLED=true` 后接受 `X-Parse-Delay-Seconds` |
+
+### 3.1 60 秒等待、超时重试与去重（β）
+
+- 解析在工作线程执行（`anyio.to_thread`），不阻塞事件循环；`anyio.fail_after` 控制 60 秒上限，超时立即返回 504，后台线程结果被丢弃（解析为纯计算、无副作用）。
+- 前端请求窗口为 65 秒（`UPLOAD_TIMEOUT_MS`），覆盖统一客户端默认的 10 秒，保证后端 504 先返回。
+- 前端用递增 `importSeq` 与 `AbortController` 识别并忽略过期响应；超时后用**同一文件**重试。
+- 用户确认才写入；`addFromUpload` 按标题、类型与切片内容去重，同一文件重试成功后确认只保留一份资料。
+- 界面区分四态：正在提取、可预览（含部分页面提取失败）、超时可重试、普通错误。
 
 ---
 
@@ -147,6 +157,15 @@ curl -F "file=@question.png" http://localhost:8000/api/upload
     "第3页：未提取到文本（可能为扫描图片页），需视觉模型/OCR 处理"
   ]
 }
+**提取超时 → 504（前端可重试）**
+
+```json
+{
+  "detail": {
+    "code": "parse_timeout",
+    "message": "资料提取超过 60 秒未完成，请重试"
+  }
+}
 ```
 
 ---
@@ -160,7 +179,7 @@ curl -F "file=@question.png" http://localhost:8000/api/upload
 
 ## 八、可执行样例（测试）
 
-`backend/tests/test_upload_api.py` 提供 9 个可执行用例，覆盖文字 PDF、扫描 PDF、损坏 PDF、文本、JSON、图片、不支持类型、空文件、超限，可直接 `pytest tests/test_upload_api.py` 验证。
+`backend/tests/test_upload_api.py` 提供 9 个可执行用例，覆盖文字 PDF、扫描 PDF、损坏 PDF、文本、JSON、图片、不支持类型、空文件、超时；`tests/test_upload_timeout.py` 另覆盖 60 秒超时、受控慢响应与测试钩子（用短时长模拟，避免真实等待），可直接 `pytest tests/test_upload_api.py tests/test_upload_timeout.py` 验证。
 
 ---
 
@@ -215,3 +234,11 @@ curl -F "file=@question.png" http://localhost:8000/api/upload
 - 验收往返：导出 → 清空 → 导入 → 刷新，资料仍在，且答疑侧 `contextFor` 可读取并随 `/api/chat` 的 `context_chunks` 发送。
 
 前端实现：`src/utils/materialExchange.js`、`src/store/materials.js`、`src/views/MaterialsView.vue`；单测见 `scripts/test-material-exchange.mjs`（21 项）。
+
+### 9.4 科目归类与按科引用（β 选做）
+
+- 导入预览时由 `suggestSubject` 按关键词给出四科（ds/co/os/cn）或「其余资料」（other）的建议，可手动改选；确认后科目随资料保存。
+- `contextFor(query, { subject })` 只在该科资料内选取片段；该科无资料时返回空数组，界面提示暂无结果。
+- 需跨科引用时由调用方显式传 `allowCrossSubject: true` 才回退到全部资料，默认不跨科。
+- 早于本版本、无 subject 字段的资料按 other 处理，旧备份可正常加载。
+- 纯函数实现：`src/utils/subjects.js`；单测见 `scripts/test-subjects.mjs`。

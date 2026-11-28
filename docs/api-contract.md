@@ -102,6 +102,9 @@
 | 400 | `empty_file` | 文件为空 |
 | 413 | `file_too_large` | 文件超过大小限制（上限 20MB） |
 | 415 | `unsupported_type` | 不支持的文件类型：.bin |
+| 504 | `parse_timeout` | 资料提取超过 60 秒未完成，请重试 |
+
+解析在工作线程执行，受 `PARSE_TIMEOUT_SECONDS`（默认 60 秒）约束；超时后立即返回 504，前端用同一文件重试。前端请求窗口为 65 秒，确保后端 504 先返回。响应字段保持 `task_id / extracted_text / failure_details` 三项不变；`extracted_text` 非空且 `failure_details` 非空表示部分页面提取失败。
 
 ## 4. 同考点推荐 `POST /api/recommend`
 

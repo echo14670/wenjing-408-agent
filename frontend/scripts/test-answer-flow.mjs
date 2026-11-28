@@ -276,6 +276,18 @@ try {
     assert.ok(parser.stepsFor('miss', '1. 检查网络前缀\n2. 采用最长匹配', 'direct').every(s => !s.detail.includes('Cache')))
   })
 
+  await check('超时重试成功后确认只保存一份资料', async ({ materials }) => {
+    const payload = {
+      title: '讲义.pdf', file_type: 'text',
+      extracted_text: '重试场景下的同一份正文，内容完全一致。', subject: 'co'
+    }
+    // 模拟首次确认 + 超时后重试成功再次确认同一内容
+    const first = materials.addFromUpload(payload)
+    const second = materials.addFromUpload(payload)
+    assert.equal(first.material_id, second.material_id)
+    assert.equal(materials.items.length, 1)
+  })
+
   const practiceCandidate = {
     id: 'COP005',
     subject: '计算机组成原理',

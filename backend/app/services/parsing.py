@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 from pathlib import Path
 
 # v1 不在此接口内做 OCR，统一返回失败项，交由题图识别流程 / 视觉模型处理。
@@ -102,8 +103,17 @@ def _extract_image(filename: str) -> tuple[str, list[str]]:
     return "", [f"{filename}：图片需视觉模型/OCR 识别，未在本接口内处理，请走题图识别流程"]
 
 
-def parse_content(filename: str, content: bytes) -> tuple[str, list[str]]:
-    """按扩展名分发解析，返回 (extracted_text, failure_details)。"""
+def parse_content(
+    filename: str, content: bytes, delay_seconds: float = 0.0
+) -> tuple[str, list[str]]:
+    """按扩展名分发解析，返回 (extracted_text, failure_details)。
+
+    delay_seconds > 0 时先阻塞指定时长再解析，仅供受控慢响应测试钩子使用
+    （路由仅在 PARSE_TEST_HOOK_ENABLED 开启时传入），默认值为 0，不影响正常链路。
+    """
+    if delay_seconds > 0:
+        time.sleep(delay_seconds)
+
     ext = Path(filename).suffix.lower()
 
     if ext == ".pdf":

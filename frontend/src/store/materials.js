@@ -34,7 +34,7 @@ export const useMaterialsStore = defineStore('materials', {
     },
 
     /** 从上传接口结果导入资料并切片 */
-    addFromUpload({ title, file_type, extracted_text }) {
+    addFromUpload({ title, file_type, extracted_text, subject = 'other' }) {
       const text = extracted_text || ''
       // 用户重试识别或重复确认同一内容时复用已有资料，避免重复发送上下文。
       const texts = chunkMaterial('', text).map((chunk) => chunk.text)
@@ -43,13 +43,22 @@ export const useMaterialsStore = defineStore('materials', {
         item.chunks?.length === texts.length &&
         item.chunks.every((chunk, index) => chunk.text === texts[index])
       )
-      if (existing) return existing
+      if (existing) {
+        // 内容相同即同一份资料；若本次带了更明确的科目归属，补齐到已有条目，不新建。
+        if (subject && subject !== 'other' && existing.subject !== subject) {
+          existing.subject = subject
+          existing.updated_at = new Date().toISOString()
+          this.persist()
+        }
+        return existing
+      }
       const materialId = uid('mat')
       const now = new Date().toISOString()
       const material = {
         material_id: materialId,
         title: title || `资料 ${this.items.length + 1}`,
         file_type: file_type || 'text',
+        subject: subject || 'other',
         extracted_text: text,
         chunks: chunkMaterial(materialId, text),
         created_at: now,
