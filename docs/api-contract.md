@@ -213,6 +213,7 @@
 ```
 
 出卷只含作答所需字段（`question_id/stem/options/source_ref`），不含标准答案与解析。
+省略 `version` 时返回当前题组。恢复草稿或已交卷记录时，用 `GET /api/quiz/co-memory-01?version=1` 读取当时的题面；指定不存在的版本返回 400 `version_mismatch`。
 
 ### 交卷判分
 

@@ -42,11 +42,24 @@ def _get_quiz(quiz_id: str) -> dict:
     return quiz
 
 
+def _get_snapshot(quiz: dict, version: str) -> dict:
+    snapshot = quiz["versions"].get(version)
+    if snapshot is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "version_mismatch",
+                "message": f"题组版本不存在或已不可用：{version}",
+            },
+        )
+    return snapshot
+
+
 @router.get("/quiz/{quiz_id}", response_model=QuizResponse)
-def get_quiz(quiz_id: str) -> QuizResponse:
+def get_quiz(quiz_id: str, version: str | None = None) -> QuizResponse:
     quiz = _get_quiz(quiz_id)
-    version = quiz["current_version"]
-    snapshot = quiz["versions"][version]
+    version = quiz["current_version"] if version is None else version
+    snapshot = _get_snapshot(quiz, version)
     questions = [
         QuizQuestion(
             question_id=q["question_id"],
@@ -67,15 +80,7 @@ def get_quiz(quiz_id: str) -> QuizResponse:
 @router.post("/quiz/{quiz_id}/submit", response_model=QuizSubmitResponse)
 def submit_quiz(quiz_id: str, payload: QuizSubmitRequest) -> QuizSubmitResponse:
     quiz = _get_quiz(quiz_id)
-    snapshot = quiz["versions"].get(payload.version)
-    if snapshot is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "code": "version_mismatch",
-                "message": f"题组版本不存在或已不可用：{payload.version}",
-            },
-        )
+    snapshot = _get_snapshot(quiz, payload.version)
 
     expected = {q["question_id"] for q in snapshot["questions"]}
     submitted = set(payload.answers.keys())
