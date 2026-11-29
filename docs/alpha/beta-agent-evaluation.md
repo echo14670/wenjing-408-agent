@@ -5,6 +5,7 @@
 - 正式题库：v1.2-alpha，81 题
 - 真实模型：智谱 `glm-5.3-flash`
 - 原始回答证据：[`evidence/beta-agent-glm-5.3-flash-head-to-head.json`](evidence/beta-agent-glm-5.3-flash-head-to-head.json)
+- 可直接阅读的逐例全文：[`beta-agent-glm-raw-record.md`](beta-agent-glm-raw-record.md)
 
 ## 1. 本轮交付
 
