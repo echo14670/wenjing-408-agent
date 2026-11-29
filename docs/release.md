@@ -181,9 +181,10 @@ chown -R www-data:www-data /var/www/wenjing
 | `LLM_BASE_URL` | `https://open.bigmodel.cn/api/paas/v4/`（智谱 OpenAI 兼容接口） | 可入库（非密） |
 | `LLM_MODEL` | `glm-5.3-flash` | 可入库 |
 | `LLM_TEMPERATURE` / `LLM_MAX_TOKENS` / `LLM_TIMEOUT_SECONDS` | `.env.example` 有定义 | 可入库 |
-| `LLM_THINKING_MODE` / `LLM_REASONING_EFFORT` / `LLM_CLEAR_THINKING` | **当前后端代码未读取，不能视为生效配置**；线上旧容器虽存在这些值，但不会影响 Agent 请求 | 不入 `.env.example` |
+| `LLM_THINKING_MODE` / `LLM_REASONING_EFFORT` | 已由 Agent 客户端读取，并映射为 `thinking` / `reasoning_effort` 请求参数 | 可入库 |
+| `LLM_CLEAR_THINKING` | 当前后端代码未读取，不能视为生效配置 | 不入 `.env.example` |
 
-> W 包（王圣杰）已核对：当前 `backend/app/core/config.py` 只读取 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL`、`LLM_TEMPERATURE`、`LLM_MAX_TOKENS`、`LLM_TIMEOUT_SECONDS`。三个 `LLM_THINKING_*` 变量不属于有效配置，重建容器时无需照抄；如需思考模式，应先按具体模型供应商实现请求参数并通过真实模型验证，再补入示例和部署说明。
+> W 包（王圣杰）已核对并实现：`LLM_THINKING_MODE` 与 `LLM_REASONING_EFFORT` 已进入智谱 GLM 请求；`glm-5.3-flash` 使用 `enabled` / `low` 实测通过。`LLM_CLEAR_THINKING` 仍未实现，不应继续作为有效配置照抄。
 
 ---
 
@@ -255,7 +256,7 @@ chown -R www-data:www-data /var/www/wenjing
 
 ### 10.1 一次性准备：环境变量文件
 
-线上目前用 `docker run -e` 注入变量，重建容器极易丢配置（尤其 `LLM_THINKING_*` 三个未入库的变量）。发布前固化：
+线上目前用 `docker run -e` 注入变量，重建容器极易丢配置。发布前固化：
 
 ```bash
 docker inspect wenjing-backend --format '{{range .Config.Env}}{{println .}}{{end}}' \
