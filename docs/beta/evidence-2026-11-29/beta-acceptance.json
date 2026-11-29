@@ -1,0 +1,98 @@
+{
+  "base": "http://127.0.0.1:5195",
+  "total": 18,
+  "passed": 11,
+  "failed": 7,
+  "checks": [
+    {
+      "preset": "health",
+      "status": "pass",
+      "detail": "{\"status\": \"ok\", \"build_commit\": \"cfcd776a609fbcb4782175c6c7ac19b0a570da42\", \"llm_configured\": true, \"llm_model\": \"beta-mock\", \"llm\": {\"configured\": true, \"model\": \"beta-mock\"}, \"questions\": 81, \"by_subject\": {\"数据结构\": 20, \"计算机组成原理\": 20, \"操作系统\": 21, \"计算机网络\": 20}, \"by_review_state\": {\"verified\": 23, \"pending\": 57, \"disputed\": 1}, \"skipped\": [], \"tokenizer\": \"jieba\", \"indexed\": 81}"
+    },
+    {
+      "preset": "question_detail",
+      "status": "pass",
+      "detail": "HTTP 200"
+    },
+    {
+      "preset": "search_exact",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_prefix_12_dot",
+      "status": "fail",
+      "detail": "预期 original；实际 similar"
+    },
+    {
+      "preset": "search_prefix_parenthesized",
+      "status": "fail",
+      "detail": "预期 original；实际 similar"
+    },
+    {
+      "preset": "search_prefix_chinese_number",
+      "status": "fail",
+      "detail": "预期 original；实际 similar"
+    },
+    {
+      "preset": "search_prefix_standard",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_newline",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_unit_space",
+      "status": "fail",
+      "detail": "预期 original；实际 similar"
+    },
+    {
+      "preset": "search_changed_parameter",
+      "status": "pass",
+      "detail": "预期 similar/miss；实际 similar"
+    },
+    {
+      "preset": "recommend",
+      "status": "pass",
+      "detail": "HTTP 200 candidates=['COP005', 'COP007', 'COP016']"
+    },
+    {
+      "preset": "quiz_sheet",
+      "status": "pass",
+      "detail": "HTTP 200 questions=['COP005', 'COP006', 'COP007']"
+    },
+    {
+      "preset": "quiz_score",
+      "status": "pass",
+      "detail": "HTTP 200 score=2/3 correct=['COP005', 'COP007']"
+    },
+    {
+      "preset": "quiz_retry_deterministic",
+      "status": "pass",
+      "detail": "HTTP 200 score=2/3"
+    },
+    {
+      "preset": "quiz_missing_rejected",
+      "status": "pass",
+      "detail": "HTTP 400 code=missing_answers"
+    },
+    {
+      "preset": "upload_timeout_60s",
+      "status": "fail",
+      "detail": "受控 12 秒慢上传在约 10.06 秒被前端默认超时截断；源码 uploadFile 未覆盖 REQUEST_TIMEOUT_MS=10000"
+    },
+    {
+      "preset": "public_candidate_deployed",
+      "status": "fail",
+      "detail": "公开站 /api/quiz/co-memory-01 返回 404，页面资源仍为 11-20 构建"
+    },
+    {
+      "preset": "windows_candidate_package",
+      "status": "fail",
+      "detail": "GitHub Release 最新为 alpha.2，未发现 Beta 候选 Windows 包"
+    }
+  ]
+}
