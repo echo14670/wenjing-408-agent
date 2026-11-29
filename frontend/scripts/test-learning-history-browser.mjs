@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE_PATH
+  ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE_PATH)).href : 'playwright')
+const base = new URL(process.env.HISTORY_BASE_URL || 'http://127.0.0.1:5189')
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname)) {
+  throw new Error('请在本地启动工作台与真实后端再跑验收')
+}
+const quizKey = 'wj:v1:quiz:attempts'
+const savedReply = '这是 Alpha 备份中已经保存的讲解。'
+const stem = 'Alpha 历史兼容测试题'
+const alphaBackup = {
+  format: 'wenjing-history',
+  version: 1,
+  sessions: [{
+    session_id: 'alpha-restore',
+    question_id: 'COP006',
+    question_stem: stem,
+    title: stem,
+    mode: 'guided',
+    match_type: 'original',
+    answer_revealed: false,
+    messages: [{ role: 'assistant', content: savedReply, kind: 'hint' }],
+    result_snapshot: {
+      matchType: 'original', workspaceIntent: 'search', workspaceSubject: '计算机组成原理',
+      question: { questionId: 'COP006', subject: '计算机组成原理', stem, options: ['A. 甲', 'B. 乙'] }
+    },
+    created_at: '2026-11-19T08:00:00+08:00'
+  }]
+}
+
+function archivedAnswer(id, title, day, workspaceSubject, subject) {
+  const example = alphaBackup.sessions[0]
+  return {
+    ...example,
+    session_id: id,
+    question_stem: title,
+    title,
+    updated_at: new Date(Date.UTC(2026, 9, day)).toISOString(),
+    result_snapshot: { ...example.result_snapshot, workspaceSubject,
+      question: { ...example.result_snapshot.question, stem: title, subject } }
+  }
+}
+
+for (const [channel, width] of [['chrome', 1440], ['msedge', 375]]) {
+  const browser = await chromium.launch({ channel, headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width, height: 950 }, acceptDownloads: true })
+    page.setDefaultTimeout(12000)
+    const errors = []
+    let sentChat = 0
+    let submissions = 0
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('request', request => {
+      const { pathname } = new URL(request.url())
+      if (pathname === '/api/chat') sentChat++
+      if (pathname === '/api/quiz/co-memory-01/submit') submissions++
+    })
+    const visit = hash => page.goto(new URL(hash, base).href)
+    const attemptId = () => new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('attempt')
+    const recordList = page.getByRole('list', { name: '本机学习记录' })
+    const answer = (row, letter) => page.locator('.quiz-list > li').nth(row).locator(`input[value="${letter}"]`)
+
+    await visit('/#/history')
+    await page.getByText('暂无学习记录，可以从搜题或小测开始。').waitFor()
+    await page.getByLabel('选取答疑记录备份').setInputFiles({
+      name: 'alpha-history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(alphaBackup))
+    })
+    await page.getByRole('button', { name: '确认导入备份' }).click()
+    await recordList.getByRole('button', { name: /Alpha 历史兼容测试题.*答疑/ }).click()
+    await page.getByText(savedReply, { exact:true }).waitFor()
+    await page.reload()
+    await page.getByText(savedReply, { exact:true }).waitFor()
+    assert.equal(sentChat, 0, '历史恢复不重新调用模型')
+
+    await visit('/#/quiz')
+    await page.waitForURL(url => url.hash.includes('attempt='))
+    const originalId = attemptId()
+    await answer(0, 'A').check()
+    await page.reload()
+    await answer(0, 'A').waitFor()
+    assert.equal(await answer(0, 'A').isChecked(), true)
+    assert.equal(attemptId(), originalId)
+    await visit('/#/history')
+    await recordList.getByRole('link', { name: /小测 · 未交卷 · 已答 1\/3 题/ }).click()
+    await answer(0, 'A').waitFor()
+    assert.equal(attemptId(), originalId)
+    assert.equal(await answer(0, 'A').isChecked(), true)
+
+    await answer(1, 'B').check()
+    await answer(2, 'B').check()
+    const posted = page.waitForResponse(response =>
+      response.url().endsWith('/api/quiz/co-memory-01/submit') && response.request().method() === 'POST')
+    await page.getByRole('button', { name: '交卷', exact: true }).click()
+    const response = await posted
+    assert.equal(response.ok(), true)
+    const result = await response.json()
+    assert.equal(result.attempt_id, originalId)
+    assert.equal(result.version, '1')
+    assert.deepEqual([result.score, result.total], [2, 3])
+    assert.deepEqual(result.results.filter(item => item.is_correct).map(item => item.question_id), ['COP005', 'COP007'])
+    await page.locator('.quiz-score').getByText('2 / 3').waitFor()
+    await page.getByRole('button', { name: '重做一套' }).click()
+    await page.waitForURL(url => url.hash.includes('attempt=') && !url.hash.includes(originalId))
+    const redoId = attemptId()
+    await answer(0, 'D').check()
+    await visit('/#/history')
+    const completed = recordList.getByRole('link', { name: /小测 · 已交卷 · 2\/3 分 · 版本 1/ })
+    const draft = recordList.getByRole('link', { name: /小测 · 未交卷 · 已答 1\/3 题/ })
+    assert.match(await completed.getAttribute('href'), new RegExp(originalId))
+    assert.match(await draft.getAttribute('href'), new RegExp(redoId))
+    assert.equal(await recordList.locator('li').count(), 3)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+    await completed.click()
+    await page.locator('.quiz-score').getByText('2 / 3').waitFor()
+    await page.reload()
+    await page.locator('.quiz-score').getByText('2 / 3').waitFor()
+    assert.equal(attemptId(), originalId)
+    assert.equal(submissions, 1, '查看旧成绩不重复交卷')
+
+    await visit('/#/quiz?quiz=co-memory-01&attempt=missing-draft')
+    await page.getByRole('alert').filter({ hasText: /作答记录在当前浏览器中不可用/ }).waitFor()
+    await page.evaluate(({ quizKey, originalId }) => {
+      const attempts = JSON.parse(localStorage.getItem(quizKey))
+      attempts[originalId].result = null
+      localStorage.setItem(quizKey, JSON.stringify(attempts))
+    }, { quizKey, originalId })
+    await visit(`/#/quiz?quiz=co-memory-01&attempt=${originalId}`)
+    await page.reload()
+    await page.getByRole('alert').filter({ hasText: /成绩记录在当前浏览器中不可用/ }).waitFor()
+    assert.equal(await page.evaluate(quizKey => Object.keys(JSON.parse(localStorage.getItem(quizKey))).length, quizKey), 2)
+    assert.equal(submissions, 1)
+
+    const archiveBackup = { ...alphaBackup, sessions: [
+      ...Array.from({ length: 16 }, (_, i) =>
+        archivedAnswer('ds-' + (i + 1), '归档数据结构 ' + (i + 1), i + 1, '数据结构', '计算机组成原理')),
+      archivedAnswer('os-1', '归档操作系统 1', 1, undefined, '操作系统'),
+      archivedAnswer('os-2', '归档操作系统 2', 2, undefined, '操作系统'),
+      archivedAnswer('unknown', '归档未归类', 1)
+    ] }
+    await visit('/#/history')
+    await page.getByLabel('选取答疑记录备份').setInputFiles({
+      name: 'archive-history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(archiveBackup))
+    })
+    await page.getByRole('button', { name: '确认导入备份' }).click()
+    await page.getByText('已导入 19 条答疑记录。', { exact: true }).waitFor()
+    if (width === 375) await page.getByRole('button', { name: '显示或收起导航' }).click()
+    await page.getByRole('button', { name: '数据结构学习记录' }).click()
+    const dsArchive = page.locator('#archive-ds')
+    assert.equal(await dsArchive.getByRole('listitem').count(), 5)
+    await dsArchive.getByRole('button', { name: '展开至 15 条' }).click()
+    assert.equal(await dsArchive.getByRole('listitem').count(), 15)
+    await dsArchive.getByRole('button', { name: '收起到 5 条' }).click()
+    assert.equal(await dsArchive.getByRole('listitem').count(), 5)
+    await dsArchive.getByRole('button', { name: '查看全部' }).click()
+    await page.waitForURL(url => url.hash.includes('view=history&subject=ds'))
+    assert.equal(await recordList.getByRole('listitem').count(), 16)
+    const filter = page.getByLabel('学科', { exact: true })
+    await filter.selectOption('os')
+    await page.waitForURL(url => url.hash.includes('subject=os'))
+    assert.equal(await recordList.getByRole('listitem').count(), 2)
+    await filter.selectOption('unclassified')
+    await page.waitForURL(url => url.hash.includes('subject=unclassified'))
+    assert.equal(await recordList.getByRole('listitem').count(), 1)
+    await recordList.getByRole('button', { name: /^归档未归类.*答疑/ }).click()
+    await page.waitForURL(url => url.hash.includes('sid=unknown'))
+    await page.getByText(savedReply, { exact: true }).waitFor()
+    await visit('/#/?view=history&subject=co')
+    await recordList.getByRole('link', { name: /未交卷/ }).waitFor()
+    assert.equal(await recordList.getByRole('listitem').count(), 3)
+    await recordList.getByRole('link', { name: /未交卷/ }).click()
+    assert.equal(attemptId(), redoId)
+    await answer(0, 'D').waitFor()
+    assert.equal(await answer(0, 'D').isChecked(), true)
+    assert.equal(sentChat, 0)
+    assert.deepEqual(errors, [])
+    console.log(`PASS ${channel} ${width}px · Alpha 备份 / 草稿与续答 / 真实判分 / 重做 / 历史成绩 / 缺失提示 / 学科归档`)
+  } finally {
+    await browser.close()
+  }
+}

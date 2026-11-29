@@ -657,6 +657,16 @@
 
 .wb-managed-record { display: flex; align-items: center; gap: 8px; }
 .wb-managed-record .wb-record { min-width: 0; }
+.wb-archive-heading { display: flex; align-items: center; gap: 4px; }
+.wb-archive-heading .wb-nav-row { flex: 1; }
+.wb-archive-heading .wb-archive-toggle { flex: 0 0 30px; width: 30px; }
+.wb-archive { padding: 3px 0 8px 12px; }
+.wb-archive ul { margin: 0; padding: 0; list-style: none; }
+.wb-archive .wb-recent-row { width: 100%; }
+.wb-archive .wb-recent-row small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--wb-muted); }
+.wb-archive-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wb-history-filter { display: flex; align-items: center; gap: 8px; margin: 12px 0; color: var(--wb-muted); }
+.wb-history-filter select { padding: 6px 9px; border: 1px solid var(--wb-border); border-radius: 6px; background: var(--wb-paper); color: var(--wb-text); }
 .wb .wb-delete { flex: 0 0 auto; padding: 6px 4px; color: #89464a; }
 .wb-material-entry { border: 1px solid var(--wb-border); border-radius: 7px; }
 .wb-material-preview { padding: 0 11px 9px; color: var(--wb-muted); font-size: 13px; }

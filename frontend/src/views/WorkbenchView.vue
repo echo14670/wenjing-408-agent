@@ -5,10 +5,12 @@ import WorkbenchBackup from '@/components/WorkbenchBackup.vue'
 import WorkbenchComposer from '@/components/WorkbenchComposer.vue'
 import ModelConfigDialog from '@/components/layout/ModelConfigDialog.vue'
 import QuestionShareButton from '@/components/QuestionShareButton.vue'
+import LearningHistory from '@/components/LearningHistory.vue'
 import { healthState, refreshHealth } from '@/api/health'
 import { refreshModelProfiles, selectedModel } from '@/api/modelConfig'
 import { errorText } from '@/api/errors'
 import { usePracticeList } from '@/composables/usePracticeList'
+import { UNCLASSIFIED_SUBJECT, useLearningHistory } from '@/composables/useLearningHistory'
 import { useWjPracticeStore } from '@/store/wjPractice'
 import { useAnswerFlow } from '@/composables/useAnswerFlow'
 import { useMaterialsStore } from '@/store/materials'
@@ -46,6 +48,8 @@ const isMobileNav = ref(mobileNav.matches)
 const navOpen = ref(false)
 const navCollapsed = ref(false)
 const showSubjects = ref(true)
+const openArchives = ref({})
+const expandedArchives = ref({})
 const sourcesOpen = ref(false)
 const composerOpen = ref(true)
 const showModelConfig = ref(false)
@@ -72,6 +76,21 @@ const sessionIntent = computed(() => {
 })
 const recent = computed(() => history.index.filter(record => record.stem && !record.result?.fromMockFallback)
   .slice().sort((a, b) => b.updatedAt - a.updatedAt))
+const historyRecords = useLearningHistory(recent, subjects)
+const archiveRecords = computed(() => {
+  const groups = Object.create(null)
+  for (const record of historyRecords.value) {
+    const group = groups[record.subjectId] ??= []
+    group.push(record)
+  }
+  return groups
+})
+const historyFilter = computed(() => {
+  const key = route.query.subject
+  return key === UNCLASSIFIED_SUBJECT || subjects.some(item => item.key === key) ? key : ''
+})
+const filteredHistory = computed(() => historyFilter.value
+  ? archiveRecords.value[historyFilter.value] ?? [] : historyRecords.value)
 const scopedRecent = computed(() => recent.value.filter(record =>
   !subject.value || record.result?.workspaceSubject === subject.value.name || record.result?.question?.subject === subject.value.name))
 const scopeLabel = computed(() => subject.value?.name || '全部学科')
@@ -123,15 +142,23 @@ async function newQuestion() {
   composer.value?.focus()
 }
 
-function openPage(view) {
+function openPage(view, key) {
   navOpen.value = false
   sourcesOpen.value = false
-  void router.push({ name: 'workbench', query: { view } })
+  return router.push({ name: 'workbench', query: { view, ...(key && { subject: key }) } })
 }
 
 function openRecord(record) {
   navOpen.value = false
   void router.push({ name: 'workbench', query: queryFor(record) })
+}
+
+function openArchiveRecord(record) {
+  if (record.session) openRecord(record.session)
+  else {
+    navOpen.value = false
+    void router.push(record.route)
+  }
 }
 
 function removeRecord(record) {
@@ -430,10 +457,36 @@ onBeforeUnmount(() => {
           我的学科 <span aria-hidden="true">{{ showSubjects ? '⌄' : '›' }}</span>
         </button>
         <div v-if="showSubjects" class="wb-nav-list">
-          <button v-for="item in subjects" :key="item.key" type="button" class="wb-nav-row"
-            :class="{ 'wb-selected': subject?.key === item.key }" @click="openHome(item.key)">
-            <span class="wb-subject-dot" :data-tone="item.key" aria-hidden="true"></span>{{ item.name }}
-          </button>
+          <div v-for="item in subjects" :key="item.key">
+            <div class="wb-archive-heading">
+              <button type="button" class="wb-nav-row" :class="{ 'wb-selected': subject?.key === item.key }"
+                @click="openHome(item.key)">
+                <span class="wb-subject-dot" :data-tone="item.key" aria-hidden="true"></span>{{ item.name }}
+              </button>
+              <button type="button" class="wb-icon-button wb-archive-toggle" :aria-controls="'archive-' + item.key"
+                :aria-expanded="!!openArchives[item.key]" :aria-label="item.name + '学习记录'"
+                @click="openArchives[item.key] = !openArchives[item.key]">
+                <span aria-hidden="true">{{ openArchives[item.key] ? '⌄' : '›' }}</span>
+              </button>
+            </div>
+            <div v-show="openArchives[item.key]" :id="'archive-' + item.key" class="wb-archive">
+              <ul v-if="archiveRecords[item.key]?.length" :aria-label="item.name + '近期记录'">
+                <li v-for="record in archiveRecords[item.key].slice(0, expandedArchives[item.key] ? 15 : 5)" :key="record.key">
+                  <button type="button" class="wb-recent-row" :title="record.title" @click="openArchiveRecord(record)">
+                    {{ record.title }} <small>{{ record.detail }}</small>
+                  </button>
+                </li>
+              </ul>
+              <p v-else class="wb-note">暂无该科学习记录。</p>
+              <div v-if="archiveRecords[item.key]?.length" class="wb-archive-actions">
+                <button v-if="archiveRecords[item.key].length > 5" type="button" class="wb-link"
+                  @click="expandedArchives[item.key] = !expandedArchives[item.key]">
+                  {{ expandedArchives[item.key] ? '收起到 5 条' : '展开至 15 条' }}
+                </button>
+                <button type="button" class="wb-link" @click="openPage('history', item.key)">查看全部</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -472,19 +525,17 @@ onBeforeUnmount(() => {
     <main ref="pageScroll" class="wb-main" :class="{ 'wb-main-session': inSession }">
       <section v-if="page === 'history'" class="wb-lane wb-management">
         <h1>学习记录</h1>
-        <p class="wb-lead">打开一条记录，接着刚才的问题继续学习。</p>
-        <ul v-if="recent.length" class="wb-records">
-          <li v-for="record in recent" :key="record.id" class="wb-managed-record">
-            <button type="button" class="wb-record" @click="openRecord(record)">
-              <span><strong>{{ record.stem }}</strong>
-                <small>{{ record.result?.workspaceIntent === 'concept' ? '问知识点' : '搜题与练习' }} · {{ new Date(record.updatedAt).toLocaleDateString('zh-CN') }}</small>
-              </span>
-              <span aria-hidden="true">↗</span>
-            </button>
-            <button type="button" class="wb-link wb-delete" :aria-label="'删除记录 ' + record.stem" @click="removeRecord(record)">删除</button>
-          </li>
-        </ul>
-        <p v-else class="wb-empty">你在这个工作台的提问和练习会出现在这里。</p>
+        <p class="wb-lead">继续答疑、接着做未交卷的小测，或查看上次成绩。</p>
+        <div class="wb-history-filter">
+          <label for="wb-history-subject">学科</label>
+          <select id="wb-history-subject" :value="historyFilter" @change="openPage('history', $event.target.value)">
+            <option value="">全部学科</option>
+            <option v-for="item in subjects" :key="item.key" :value="item.key">{{ item.name }}</option>
+            <option :value="UNCLASSIFIED_SUBJECT">未归类</option>
+          </select>
+        </div>
+        <LearningHistory :records="filteredHistory" :filtered="!!historyFilter"
+          @open-session="openRecord" @remove-session="removeRecord" />
         <WorkbenchBackup kind="history" />
       </section>
 
