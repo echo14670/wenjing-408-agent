@@ -377,6 +377,7 @@
   text-align: left;
 }
 .wb .wb-record:hover, .wb-result-list button:hover:not(:disabled) { border-color: var(--wb-hover-border); background: var(--wb-soft); }
+.wb a.wb-record { color: inherit; text-decoration: none; }
 .wb-record strong { display: block; font-size: 14px; font-weight: 620; overflow-wrap: anywhere; }
 .wb-record small, .wb-material-row small { color: var(--wb-muted); font-size: 12px; }
 .wb-record > span:last-child { color: var(--wb-accent); }
@@ -430,6 +431,7 @@
   cursor: pointer;
 }
 .wb .wb-secondary:hover { background: var(--wb-soft); }
+.wb a.wb-secondary { gap: 6px; text-decoration: none; }
 .wb .wb-primary { background: var(--wb-accent); border-color: var(--wb-accent); color: white; }
 .wb .wb-primary:hover:not(:disabled) { background: var(--wb-accent-dark); }
 .wb-source-empty .wb-secondary { min-height: 29px; font-size: 12px; }
@@ -538,6 +540,7 @@
 }
 .wb-options label:hover, .wb-options label.wb-option-selected { background: var(--wb-hover); border-color: var(--wb-hover-border); }
 .wb-options input { margin: 0; accent-color: var(--wb-accent); }
+.wb-stem, .wb-user-message, .wb-option-text { -webkit-user-select: text; user-select: text; }
 .wb-question-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .wb-solution { margin-top: 13px; padding: 11px 13px; border-radius: 8px; background: var(--wb-soft); }
 .wb-solution > * + * { margin-top: 6px !important; }
