@@ -10,9 +10,12 @@
 
 from __future__ import annotations
 
+from threading import BoundedSemaphore, Event
+
 import pytest
 from fastapi.testclient import TestClient
 
+import app.api.upload as upload_route
 from main import app
 from app.core.config import Settings, get_settings
 
@@ -79,6 +82,32 @@ def test_disabled_hook_ignores_delay_header(client: TestClient):
         assert resp.status_code == 200
         assert "即时正文" in resp.json()["extracted_text"]
     finally:
+        app.dependency_overrides.clear()
+
+
+def test_timed_out_parse_keeps_its_worker_slot(client: TestClient, monkeypatch):
+    settings = _hook_settings(timeout=0.3, hook_enabled=False)
+    app.dependency_overrides[get_settings] = lambda: settings
+    entered = Event()
+    finish = Event()
+
+    def parse(filename, content, _delay):
+        if filename == "slow.txt":
+            entered.set()
+            finish.wait(3)
+        return content.decode(), []
+
+    monkeypatch.setattr(upload_route, "parse_content", parse)
+    monkeypatch.setattr(upload_route, "_PARSE_SLOTS", BoundedSemaphore(1), raising=False)
+    try:
+        timed_out = client.post("/api/upload", files={"file": ("slow.txt", b"slow")})
+        assert timed_out.status_code == 504
+        assert entered.is_set()
+        busy = client.post("/api/upload", files={"file": ("fast.txt", b"fast")})
+        assert busy.status_code == 503
+        assert busy.json()["detail"]["code"] == "parse_busy"
+    finally:
+        finish.set()
         app.dependency_overrides.clear()
 
 

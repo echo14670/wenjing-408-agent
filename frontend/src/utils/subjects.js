@@ -48,7 +48,8 @@ export const SUBJECTS = [
 
 /** 学科名 → key（兼容中文名与 key 两种输入）。 */
 export function subjectKeyOf(nameOrKey) {
-  const value = (nameOrKey ?? '').trim()
+  if (typeof nameOrKey !== 'string') return null
+  const value = nameOrKey.trim()
   if (!value) return null
   if (SUBJECTS.some((s) => s.key === value)) return value
   const found = SUBJECTS.find((s) => s.name === value)

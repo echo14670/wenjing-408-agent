@@ -49,6 +49,7 @@ export const useWjMaterialsStore = defineStore('wjMaterials', () => {
     error.value = null
     timeout.value = false
     pendingImport.value = null
+    lastImport.value = null
     try {
       const result = await uploadFile(file, { scenario, signal: abortController.signal })
       if (mySeq !== importSeq) return null // 过期响应：忽略

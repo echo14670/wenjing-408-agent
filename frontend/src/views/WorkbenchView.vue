@@ -47,6 +47,9 @@ const thread = ref(null)
 const pageScroll = ref(null)
 const fileInput = ref(null)
 const importText = ref('')
+watch(() => materials.pendingImport?.extractedText, text => {
+  importText.value = text ?? ''
+}, { immediate: true })
 const mobileNav = window.matchMedia('(max-width: 800px)')
 const isMobileNav = ref(mobileNav.matches)
 const navOpen = ref(false)
@@ -420,26 +423,15 @@ async function selectFile() {
   fileInput.value?.click()
 }
 
-async function importFile(event) {
+function importFile(event) {
   const file = event.target.files[0]
   event.target.value = ''
   if (!file) return
-  const item = await materials.importFile(file)
-  importText.value = item?.extractedText || ''
-}
-
-async function retryImport() {
-  const item = await materials.retryImport()
-  importText.value = item?.extractedText || ''
+  void materials.importFile(file)
 }
 
 function confirmImport() {
-  if (materials.confirmImport(importText.value)) importText.value = ''
-}
-
-function cancelImport() {
-  materials.cancelImport()
-  importText.value = ''
+  materials.confirmImport(importText.value)
 }
 
 function onEscape(event) {
@@ -596,7 +588,7 @@ onBeforeUnmount(() => {
         <!-- 超时：可重试 -->
         <div v-if="materials.timeout" class="wb-notice wb-warning wb-timeout" role="alert">
           <span>资料提取超时（超过 60 秒未完成）。</span>
-          <button type="button" class="wb-link" @click="retryImport">重试</button>
+          <button type="button" class="wb-link" @click="materials.retryImport()">重试</button>
           <button type="button" class="wb-link" @click="materials.dismissTimeout()">知道了</button>
         </div>
 
@@ -628,7 +620,7 @@ onBeforeUnmount(() => {
           <textarea v-model="importText" aria-label="提取文本预览" rows="7"></textarea>
           <div class="wb-preview-actions">
             <button type="button" class="wb-primary" :disabled="!importText.trim()" @click="confirmImport">确认导入</button>
-            <button type="button" class="wb-secondary" @click="cancelImport">取消</button>
+            <button type="button" class="wb-secondary" @click="materials.cancelImport()">取消</button>
           </div>
         </div>
         <p v-else-if="materials.lastImport" class="wb-notice" role="status">

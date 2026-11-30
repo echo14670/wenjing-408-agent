@@ -286,6 +286,13 @@ try {
     const second = materials.addFromUpload(payload)
     assert.equal(first.material_id, second.material_id)
     assert.equal(materials.items.length, 1)
+    const exchange = materials.exportExchangeText()
+    materials.clearAll()
+    materials.confirmImport(materials.previewImport(exchange).candidates)
+    assert.equal(materials.items[0].subject, 'co')
+    materials.addFromUpload({ ...payload, subject: 'other' })
+    assert.equal(materials.items.length, 1)
+    assert.equal(materials.items[0].subject, 'other')
   })
 
   const practiceCandidate = {

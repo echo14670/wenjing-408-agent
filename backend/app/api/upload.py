@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from threading import BoundedSemaphore
 from typing import Annotated
 
 import anyio
@@ -27,6 +28,21 @@ router = APIRouter(prefix="/api", tags=["upload"])
 
 # 测试钩子可注入延迟的独立硬上限（秒），仅在 PARSE_TEST_HOOK_ENABLED 开启时生效。
 _HOOK_DELAY_CAP_SECONDS = 90.0
+# 请求超时后同步解析可能仍在运行。工作线程退出时才归还解析名额。
+_PARSE_SLOTS = BoundedSemaphore(4)
+
+
+class _ParseBusyError(Exception):
+    pass
+
+
+def _parse_with_slot(filename: str, content: bytes, delay: float) -> tuple[str, list[str]]:
+    if not _PARSE_SLOTS.acquire(blocking=False):
+        raise _ParseBusyError
+    try:
+        return parse_content(filename, content, delay)
+    finally:
+        _PARSE_SLOTS.release()
 
 
 def _ext_of(filename: str) -> str:
@@ -90,8 +106,16 @@ async def upload(
             # abandon_on_cancel：同步解析无法被强制中断，超时后立即放弃等待并返回 504，
             # 后台线程跑完的结果被丢弃（parse_content 为纯计算、无副作用），保证超时真正生效。
             extracted_text, failures = await anyio.to_thread.run_sync(
-                parse_content, filename, content, delay, abandon_on_cancel=True
+                _parse_with_slot, filename, content, delay, abandon_on_cancel=True
             )
+    except _ParseBusyError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "parse_busy",
+                "message": "资料提取繁忙，请稍后重新选取文件",
+            },
+        ) from None
     except TimeoutError:
         elapsed = anyio.current_time() - started
         logger.warning(

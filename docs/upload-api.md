@@ -46,7 +46,7 @@
 
 ### 3.1 60 秒等待、超时重试与去重（β）
 
-- 解析在工作线程执行（`anyio.to_thread`），不阻塞事件循环；`anyio.fail_after` 控制 60 秒上限，超时立即返回 504，后台线程结果被丢弃（解析为纯计算、无副作用）。
+- 解析在工作线程执行，单进程最多并行 4 个解析，繁忙时返回 503。解析等待超过 60 秒时返回 504，仍在运行的解析结束后才归还并行名额。
 - 前端请求窗口为 65 秒（`UPLOAD_TIMEOUT_MS`），覆盖统一客户端默认的 10 秒，保证后端 504 先返回。
 - 前端用递增 `importSeq` 与 `AbortController` 识别并忽略过期响应；超时后用**同一文件**重试。
 - 用户确认才写入；`addFromUpload` 按标题、类型与切片内容去重，同一文件重试成功后确认只保留一份资料。
@@ -212,7 +212,7 @@ curl -F "file=@question.png" http://localhost:8000/api/upload
 }
 ```
 
-- 顶层固定 `format="wenjing-materials"`、`version=1`、`exported_at`、`items`；item 仅含 `material_id/title/file_type/created_at/extracted_text` 五个字段，`chunks` 不参与导入（以 `extracted_text` 重新切片，统一口径）。
+- 顶层固定 `format="wenjing-materials"`、`version=1`、`exported_at`、`items`。条目含 `material_id/title/file_type/created_at/extracted_text`，已归类资料可附 `subject`。旧备份缺少科目时归入「其余资料」。导入时按 `extracted_text` 重新切片。
 - 导出只含资料本身，禁止包含聊天记录、模型 Key、其他 localStorage 数据。
 
 ### 9.2 导入流程与五类异常
