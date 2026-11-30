@@ -88,7 +88,9 @@ def test_chat_response_matches_frozen_contract(
     assert set(body) == {"reply", "tool_result", "citations"}
     assert body["reply"] == fake.reply
     assert "group_bits: 8" in body["tool_result"]
-    assert body["citations"] == ["用户提供的个人资料切片"]
+    assert "题库题干：Q001" in body["citations"]
+    assert any(item.startswith("确定性计算（cache_set_associative）") for item in body["citations"])
+    assert "个人资料：用户提供的个人资料切片" in body["citations"]
 
 
 def test_prompt_contains_question_answer_and_user_attempt(
@@ -156,6 +158,9 @@ def test_miss_question_does_not_invent_bank_citation(
     payload = chat_request()
     payload["question_id"] = None
     payload["context_chunks"] = []
+    payload["session_messages"] = [
+        {"role": "user", "content": "一道完全未收录的概念题"}
+    ]
     response = client.post("/api/chat", json=payload)
 
     assert response.status_code == 200
@@ -242,7 +247,8 @@ def test_direct_stream_sends_deltas_and_final_answer(chat_client, answer_text):
     assert final["reply"].endswith(answer_text + "\n\n组号推导。")
     assert "冲突提示" in final["reply"]
     assert "group_bits: 8" in final["tool_result"]
-    assert final["citations"] == ["用户提供的个人资料切片"]
+    assert "题库题干：Q001" in final["citations"]
+    assert "个人资料：用户提供的个人资料切片" in final["citations"]
 
 
 def test_guided_stream_checks_answer_before_sending_chat(chat_client):

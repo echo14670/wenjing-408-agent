@@ -11,7 +11,11 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from openai import APIStatusError, OpenAIError
 
 from app.core.config import get_settings
-from app.services.agent import LLMUpstreamError, OpenAICompatibleClient, openai_connection
+from app.services.agent import (
+    LLMUpstreamError,
+    OpenAICompatibleClient,
+    openai_connection,
+)
 from app.services.model_profiles import (
     LOOPBACK_HOSTS,
     ModelConfigError,
@@ -61,6 +65,8 @@ def configured_client(base_url: str, model: str, key: str, *, test: bool = False
         api_key=key or "wenjing-local", base_url=base_url, model=model,
         temperature=None, max_tokens=None,
         timeout_seconds=min(settings.llm_timeout_seconds, 25) if test else settings.llm_timeout_seconds,
+        thinking_mode=settings.llm_thinking_mode,
+        reasoning_effort=settings.llm_reasoning_effort,
         use_direct_transport=True,
     )
 

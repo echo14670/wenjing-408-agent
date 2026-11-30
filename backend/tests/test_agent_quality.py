@@ -15,6 +15,7 @@ from app.services.agent import (
     AgentService,
     LLMNotConfiguredError,
     LLMUpstreamError,
+    OpenAICompatibleClient,
     is_authoritative_source,
 )
 from app.services.agent_tools import run_calculation_tool
@@ -145,6 +146,8 @@ def test_effective_model_config_is_read_by_code(
     monkeypatch.setenv("LLM_TEMPERATURE", "0.15")
     monkeypatch.setenv("LLM_MAX_TOKENS", "1800")
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "45")
+    monkeypatch.setenv("LLM_THINKING_MODE", "enabled")
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "low")
 
     settings = Settings()
 
@@ -154,6 +157,29 @@ def test_effective_model_config_is_read_by_code(
     assert settings.llm_temperature == 0.15
     assert settings.llm_max_tokens == 1800
     assert settings.llm_timeout_seconds == 45
+    assert settings.llm_thinking_mode == "enabled"
+    assert settings.llm_reasoning_effort == "low"
+
+
+def test_thinking_options_are_forwarded_to_openai_compatible_payload() -> None:
+    client = OpenAICompatibleClient(
+        api_key="test-key",
+        base_url="https://example.com/v1",
+        model="glm-5.3-flash",
+        temperature=0.1,
+        max_tokens=2400,
+        timeout_seconds=45,
+        thinking_mode="enabled",
+        reasoning_effort="low",
+    )
+
+    options = client._completion_options(
+        "system",
+        [{"role": "user", "content": "question"}],
+    )
+
+    assert options["extra_body"] == {"thinking": {"type": "enabled"}}
+    assert options["reasoning_effort"] == "low"
 
 
 def test_demo_question_does_not_return_fake_citation(
@@ -175,7 +201,8 @@ def test_demo_question_does_not_return_fake_citation(
         )
     )
 
-    assert response.citations == []
+    assert not any("QA 基准" in citation for citation in response.citations)
+    assert "题库题干：Q001" in response.citations
 
 
 def test_non_authoritative_question_without_tool_gets_visible_scope_notice(
@@ -197,7 +224,7 @@ def test_non_authoritative_question_without_tool_gets_visible_scope_notice(
         )
     )
 
-    assert response.citations == []
+    assert response.citations == ["题库题干：Q005"]
     assert "没有可核验的外部来源" in response.reply
 
 
@@ -245,8 +272,126 @@ def test_miss_with_personal_context_uses_only_provided_material(
         )
     )
 
-    assert response.citations == ["用户提供的个人资料切片"]
+    assert response.citations == ["个人资料：用户提供的个人资料切片"]
     assert "串行模型" in fake.system
+
+
+def test_bank_question_citations_explain_stem_and_calculation(
+    formal_store: QuestionStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_API_KEY", "quality-test-key")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-flash")
+    service = AgentService(store=formal_store, settings=Settings())
+    service.set_client_factory(lambda _: FakeQualityLLM("### 结论\n\n位宽依次为 6、7、19。"))
+
+    response = asyncio.run(service.chat(ChatRequest(
+        session_messages=[SessionMessage(role="user", content="按步骤讲解 COP006")],
+        question_id="COP006",
+        mode="direct",
+    )))
+
+    assert "题库题干：COP006" in response.citations
+    assert any(item.startswith("确定性计算（cache_set_associative）") for item in response.citations)
+
+
+def test_user_variant_uses_tool_without_citing_bank_original(
+    formal_store: QuestionStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_API_KEY", "quality-test-key")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-flash")
+    variant = (
+        "某计算机主存地址 32 位、按字节编址，Cache 数据区容量 32 KB，"
+        "采用 4 路组相联映射，块大小 128 B。求块内偏移、组索引、标记位数。"
+    )
+    service = AgentService(store=formal_store, settings=Settings())
+    service.set_client_factory(lambda _: FakeQualityLLM("位宽依次为 7、6、19。"))
+
+    response = asyncio.run(service.chat(ChatRequest(
+        session_messages=[SessionMessage(role="user", content=variant)],
+        question_id=None,
+        mode="direct",
+    )))
+
+    assert "block_offset_bits: 7" in response.tool_result
+    assert "group_bits: 6" in response.tool_result
+    assert "tag_bits: 19" in response.tool_result
+    assert "用户原题（未在题库中核验）" in response.citations
+    assert not any("COP006" in item for item in response.citations)
+
+
+def test_user_variant_missing_block_size_asks_for_parameter(
+    formal_store: QuestionStore,
+) -> None:
+    variant = (
+        "某计算机主存地址 32 位、按字节编址，Cache 数据区容量 32 KB，"
+        "采用 4 路组相联映射。求块内偏移、组索引、标记位数。"
+    )
+    service = AgentService(store=formal_store, settings=Settings())
+
+    def should_not_run(_: str):
+        raise AssertionError("缺少块大小时不应调用模型猜参数")
+
+    service.set_client_factory(should_not_run)
+    response = asyncio.run(service.chat(ChatRequest(
+        session_messages=[SessionMessage(role="user", content=variant)],
+        question_id=None,
+        mode="direct",
+    )))
+
+    assert "块大小" in response.reply
+    assert response.tool_result == ""
+    assert "用户原题（未在题库中核验）" in response.citations
+
+
+def test_user_variant_guided_mode_hides_calculated_values(
+    formal_store: QuestionStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_API_KEY", "quality-test-key")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-flash")
+    variant = (
+        "某计算机主存地址 32 位、按字节编址，Cache 数据区容量 32 KB，"
+        "采用 4 路组相联映射，块大小 128 B。求块内偏移、组索引、标记位数。"
+    )
+    service = AgentService(store=formal_store, settings=Settings())
+    service.set_client_factory(lambda _: FakeQualityLLM("因此组索引为 6 位。"))
+
+    response = asyncio.run(service.chat(ChatRequest(
+        session_messages=[SessionMessage(role="user", content=variant)],
+        question_id=None,
+        mode="guided",
+    )))
+
+    assert response.tool_result == ""
+    assert "先不直接公布最终答案" in response.reply
+    assert not any("group_bits: 6" in item for item in response.citations)
+
+
+def test_cache_concept_follow_up_keeps_session_messages(
+    formal_store: QuestionStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_API_KEY", "quality-test-key")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-flash")
+    fake = FakeQualityLLM("Cache 是主存与 CPU 之间的高速缓存，可以缓存最近使用的数据块。")
+    service = AgentService(store=formal_store, settings=Settings())
+    service.set_client_factory(lambda _: fake)
+    history = [
+        SessionMessage(role="user", content="什么是 Cache？"),
+        SessionMessage(role="assistant", content="Cache 是高速缓冲存储器。"),
+        SessionMessage(role="user", content="请再举一个例子。"),
+    ]
+
+    response = asyncio.run(service.chat(ChatRequest(
+        session_messages=history,
+        question_id=None,
+        mode="direct",
+    )))
+
+    assert response.reply.endswith(fake.reply)
+    assert "请再举一个例子" in fake.messages[-1]["content"]
 
 
 def test_insufficient_conditions_skip_model_and_request_missing_fields(
@@ -290,9 +435,11 @@ class FakeQualityLLM:
     def __init__(self, reply: str) -> None:
         self.reply = reply
         self.system = ""
+        self.messages: list[dict[str, str]] = []
 
     async def complete(self, *, system: str, messages: list[dict[str, str]]) -> str:
         self.system = system
+        self.messages = messages
         return self.reply
 
 

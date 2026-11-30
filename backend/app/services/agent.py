@@ -80,6 +80,8 @@ class OpenAICompatibleClient:
         temperature: float | None,
         max_tokens: int | None,
         timeout_seconds: float,
+        thinking_mode: str = "",
+        reasoning_effort: str = "",
         use_direct_transport: bool = False,
     ) -> None:
         self._api_key = api_key
@@ -88,6 +90,8 @@ class OpenAICompatibleClient:
         self._temperature = temperature
         self._max_tokens = max_tokens
         self._timeout_seconds = timeout_seconds
+        self._thinking_mode = thinking_mode
+        self._reasoning_effort = reasoning_effort
         self._use_direct_transport = use_direct_transport
 
     def _connection(self) -> AsyncOpenAI:
@@ -106,6 +110,10 @@ class OpenAICompatibleClient:
             options["temperature"] = self._temperature
         if self._max_tokens is not None:
             options["max_tokens"] = self._max_tokens
+        if self._thinking_mode in {"enabled", "disabled"}:
+            options["extra_body"] = {"thinking": {"type": self._thinking_mode}}
+        if self._reasoning_effort:
+            options["reasoning_effort"] = self._reasoning_effort
         return options
 
     async def complete(self, *, system: str, messages: list[dict[str, str]]) -> str:
@@ -150,6 +158,7 @@ class OpenAICompatibleClient:
 @dataclass(frozen=True)
 class AgentContext:
     question: Question | None
+    user_question: Question | None
     calculation: CalculationOutcome
     citations: list[str]
     reveal_answer: bool
@@ -186,9 +195,11 @@ def _traversal_reply_leaks_answer(reply: str, result: str) -> bool:
     # 遍历题里的单个字母和节点数量是中间信息。检查选项结论或整条答案序列。
     choice = r"[（(]?\s*[A-D](?![A-Za-z0-9])\s*[）)]?"
     statements = (
-        rf"(?:标准答案|正确答案|最终答案|正确选项|答案|"
-        rf"(?:本题|最终|应该|应|故|所以|因此|(?<!不)可以)\s*[,，]?\s*选(?:择)?)"
-        rf"\s*[是为]?\s*[:：]?\s*(?:选项\s*)?{choice}",
+        (
+            rf"(?:标准答案|正确答案|最终答案|正确选项|答案|"
+            rf"(?:本题|最终|应该|应|故|所以|因此|(?<!不)可以)\s*[,，]?\s*选(?:择)?)"
+            rf"\s*[是为]?\s*[:：]?\s*(?:选项\s*)?{choice}"
+        ),
         rf"(?:选项\s*)?{choice}\s*(?:才\s*)?[是为]?\s*正确(?:[。.!！]|$|[的]?(?:答案|选项))",
         rf"^[ \t]*(?:选\s*)?{choice}[ \t]*(?:[.。!！:：]|$)",
     )
@@ -253,8 +264,11 @@ class AgentService:
         context = self._build_context(payload)
         if (
             context.calculation.status == "insufficient"
-            and context.question is not None
-            and not context.question.solution.strip()
+            and (context.question is not None or context.user_question is not None)
+            and (
+                context.question is None
+                or not context.question.solution.strip()
+            )
         ):
             yield ChatResponse(
                 reply=self._missing_conditions_reply(context.calculation),
@@ -304,33 +318,83 @@ class AgentService:
         self._client_factory = factory
 
     def _build_context(self, payload: ChatRequest) -> AgentContext:
-        question = (
+        bank_question = (
             self._store.get_question(payload.question_id)
             if payload.question_id
             else None
         )
+        user_question = (
+            None
+            if bank_question is not None
+            else self._user_calculation_question(payload)
+        )
         reveal_answer = self._is_answer_revealed(payload)
         calculation = (
-            run_calculation_tool(question)
-            if question is not None
+            run_calculation_tool(bank_question or user_question)
+            if bank_question is not None or user_question is not None
             else CalculationOutcome(tool_name="", status="not_applicable")
         )
         authoritative_source = bool(
-            question is not None
-            and question.is_verified()
-            and is_authoritative_source(question.source_ref)
+            bank_question is not None
+            and bank_question.is_verified()
+            and is_authoritative_source(bank_question.source_ref)
         )
         citations: list[str] = []
-        if authoritative_source and question is not None:
-            citations.append(question.source_ref)
+        if bank_question is not None:
+            citations.append(f"题库题干：{bank_question.question_id}")
+            if authoritative_source:
+                citations.append(bank_question.source_ref)
+        elif user_question is not None:
+            citations.append("用户原题（未在题库中核验）")
+        if calculation.has_result and reveal_answer:
+            citations.append(
+                f"确定性计算（{calculation.tool_name}）：{calculation.result}"
+            )
+        elif (
+            calculation.status == "insufficient" or calculation.has_result
+        ) and not reveal_answer:
+            citations.append("确定性计算：已识别题干参数，结果将在查看答案后展示")
         if payload.context_chunks:
-            citations.append("用户提供的个人资料切片")
+            citations.append("个人资料：用户提供的个人资料切片")
         return AgentContext(
-            question=question,
+            question=bank_question,
+            user_question=user_question,
             calculation=calculation,
             citations=citations,
             reveal_answer=reveal_answer,
             authoritative_bank_source=authoritative_source,
+        )
+
+    @staticmethod
+    def _user_calculation_question(payload: ChatRequest) -> Question | None:
+        """把题库外的用户题干与题库原题分离，仅用于参数化确定性计算。"""
+        calculation_terms = (
+            "容量",
+            "块大小",
+            "命中率",
+            "平均访问",
+            "平均访存",
+            "组相联",
+            "直接映射",
+        )
+        candidates = [
+            item.content.strip()
+            for item in payload.session_messages
+            if item.role == "user"
+            and "Cache" in item.content
+            and any(term in item.content for term in calculation_terms)
+            and re.search(r"\d", item.content)
+        ]
+        if not candidates:
+            return None
+        return Question(
+            question_id="USER_INPUT",
+            subject="计算机组成原理",
+            chapter="",
+            question_type="calculation",
+            stem=candidates[-1],
+            review_state="pending",
+            source_ref="用户原题（未在题库中核验）",
         )
 
     @staticmethod
@@ -361,6 +425,8 @@ class AgentService:
             temperature=self._settings.llm_temperature,
             max_tokens=self._settings.llm_max_tokens,
             timeout_seconds=self._settings.llm_timeout_seconds,
+            thinking_mode=self._settings.llm_thinking_mode,
+            reasoning_effort=self._settings.llm_reasoning_effort,
         )
 
     @staticmethod
@@ -391,10 +457,20 @@ class AgentService:
     ) -> str:
         question = context.question
         if question is None:
-            question_block = (
-                "本题未命中题库。可以依据通用408知识解释概念、原理和用户给出的条件；说明这是模型讲解而非已核验题库答案。计算条件不足时先指出缺失条件，不猜测最终数值。结合 session_messages 和个人资料切片回答，"
-                "不得声称存在题库答案、真题年份或教材页码。"
-            )
+            if context.user_question is not None:
+                question_block = (
+                    "本题未命中题库。以下内容来自用户原题，不是已核验题库原题，"
+                    "不得把相似候选或题库题号当作它的出处。\n"
+                    f"用户原题：{context.user_question.stem}\n"
+                    "请依据用户题干参数推导；缺失条件时先追问。"
+                )
+            else:
+                question_block = (
+                    "本题未命中题库。可以依据通用408知识解释概念、原理和用户给出的条件；"
+                    "说明这是模型讲解而非已核验题库答案。计算条件不足时先指出缺失条件，"
+                    "不猜测最终数值。结合 session_messages 和个人资料切片回答，"
+                    "不得声称存在题库答案、真题年份或教材页码。"
+                )
         else:
             option_text = "\n".join(question.options) or "无选项"
             review_state = question.normalized_review_state()
@@ -497,18 +573,23 @@ class AgentService:
         if context.reveal_answer:
             return False
         question = context.question
-        if question is None or not question.answer:
+        if question is None and not context.calculation.has_result:
             return False
 
-        answer = question.answer.strip().upper()
-        if "遍历" in question.stem and re.fullmatch(r"[A-D]", answer):
-            option_index = ord(answer) - ord("A")
-            if option_index < len(question.options):
-                option = re.sub(r"^\s*[A-D][.．、:：]\s*", "", question.options[option_index]).strip()
-                if re.fullmatch(r"[A-Z]{2,}", option):
-                    return _traversal_reply_leaks_answer(reply, option)
-
-        correct_answers = {answer}
+        correct_answers: set[str] = set()
+        if question is not None and question.answer:
+            answer = question.answer.strip().upper()
+            correct_answers.add(answer)
+            if "遍历" in question.stem and re.fullmatch(r"[A-D]", answer):
+                option_index = ord(answer) - ord("A")
+                if option_index < len(question.options):
+                    option = re.sub(
+                        r"^\s*[A-D][.．、:：]\s*",
+                        "",
+                        question.options[option_index],
+                    ).strip()
+                    if re.fullmatch(r"[A-Z]{2,}", option):
+                        return _traversal_reply_leaks_answer(reply, option)
         if context.calculation.has_result:
             for tool_name in (
                 "average_access_time_ns",
@@ -537,16 +618,19 @@ class AgentService:
         implicit_answer = r"(?:最终|因此|所以).{0,12}(?:为|是)\s*([A-D]|\d+(?:\.\d+)?)"
         if re.search(implicit_answer, reply, flags=re.IGNORECASE):
             return True
-        if any(
+        return bool(any(
             re.search(rf"(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])", reply)
             for value in correct_answers
-        ):
-            return True
-        return False
+        ))
 
     @staticmethod
     def _append_source_scope_notice(context: AgentContext, reply: str) -> str:
         if context.question is None:
+            if context.calculation.has_result:
+                return (
+                    "题目未命中题库；以下计算仅依据用户提供的题干参数，"
+                    "不代表题库标准答案。\n\n" + reply
+                )
             return "模型知识讲解：未命中题库，内容请结合教材核对。\n\n" + reply
         if context.authoritative_bank_source:
             return reply
