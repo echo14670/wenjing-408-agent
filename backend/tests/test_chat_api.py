@@ -77,6 +77,75 @@ def chat_request(*, mode: str = "guided") -> dict:
     }
 
 
+def user_variant_request(*turns: str, mode: str = "direct") -> dict:
+    return {
+        "session_messages": [{"role": "user", "content": turn} for turn in turns],
+        "question_id": None,
+        "mode": mode,
+    }
+
+
+@pytest.mark.parametrize("ways", ["0", "-4"])
+def test_user_variant_rejects_nonpositive_associativity(chat_client, ways):
+    client, fake = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        f"主存地址32位，Cache容量32 KB，块大小64 B，{ways} 路组相联，求标记位数。",
+    ))
+    assert response.status_code == 200
+    assert "相联路数" in response.json()["reply"]
+    assert response.json()["tool_result"] == ""
+    assert fake.completed_turns == []
+
+
+def test_user_variant_tool_follows_explicit_missing_parameter(chat_client):
+    client, _ = chat_client
+    stem = "主存地址32位，cache容量32 KB，4路组相联，求块内偏移、组索引、标记位数。"
+    response = client.post("/api/chat", json=user_variant_request(stem, "块大小是 128 B。"))
+    assert response.status_code == 200
+    assert "block_offset_bits: 7" in response.json()["tool_result"]
+
+
+def test_user_variant_does_not_block_unrelated_follow_up(chat_client):
+    client, fake = chat_client
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，求标记位数。"
+    response = client.post("/api/chat", json=user_variant_request(stem, "Cache 和 TLB 有什么区别？"))
+    assert response.status_code == 200
+    assert "Cache 和 TLB" in fake.completed_turns[-1][-1]["content"]
+    assert response.json()["tool_result"] == ""
+
+
+def test_guided_variant_follow_up_still_hides_calculation_values(chat_client):
+    client, fake = chat_client
+    fake.reply = "因此组索引为 7 位。"
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
+    response = client.post("/api/chat", json=user_variant_request(
+        stem, "我把总行数当组数，下一步呢？", mode="guided",
+    ))
+    assert response.status_code == 200
+    assert "先不直接公布最终答案" in response.json()["reply"]
+    assert response.json()["tool_result"] == ""
+
+
+def test_user_variant_asks_for_address_width_if_tag_is_requested(chat_client):
+    client, fake = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        "Cache容量32 KB，块大小64 B，4路组相联，求标记位数。",
+    ))
+    assert response.status_code == 200
+    assert "主存地址位宽" in response.json()["reply"]
+    assert response.json()["tool_result"] == ""
+    assert fake.completed_turns == []
+
+
+def test_user_variant_treats_explicit_miss_penalty_as_additional_time(chat_client):
+    client, _ = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        "Cache 命中率 90%，Cache 访问时间 10 ns，未命中代价 100 ns，求平均访问时间。",
+    ))
+    assert response.status_code == 200
+    assert "average_access_time_ns: 20;" in response.json()["tool_result"]
+
+
 def test_chat_response_matches_frozen_contract(
     chat_client: tuple[TestClient, FakeLLM],
 ) -> None:

@@ -1,9 +1,9 @@
 """Compare the raw GLM answer with the same model called through Wenjing.
 
 Run from backend/:
-    python tools/agent_beta_compare.py > ../docs/alpha/evidence/beta-agent-glm-head-to-head.json
+    python tools/agent_beta_compare.py > beta-agent-comparison.json
 
-Both paths use the model, temperature, max_tokens and timeout from backend/.env.
+Both paths use the same session messages and model settings from backend/.env.
 The script never prints LLM_API_KEY.
 """
 
@@ -71,7 +71,6 @@ async def main() -> None:
         {
             "id": "B01_COP006_original",
             "scroll": "题库原题",
-            "direct_prompt": original_question,
             "request": {
                 "session_messages": [{"role": "user", "content": original_question}],
                 "question_id": "COP006",
@@ -83,7 +82,6 @@ async def main() -> None:
         {
             "id": "B02_COP006_variant_128B",
             "scroll": "题库外参数变式",
-            "direct_prompt": variant,
             "request": {
                 "session_messages": [{"role": "user", "content": variant}],
                 "question_id": None,
@@ -95,7 +93,6 @@ async def main() -> None:
         {
             "id": "B03_COP006_missing_block",
             "scroll": "题库外缺失条件",
-            "direct_prompt": missing_condition,
             "request": {
                 "session_messages": [{"role": "user", "content": missing_condition}],
                 "question_id": None,
@@ -107,15 +104,12 @@ async def main() -> None:
         {
             "id": "B04_COP006_guided_error",
             "scroll": "引导模式错误步骤",
-            "direct_prompt": (
-                f"{cop006.stem}\n学生说：我把总行数当作组数。"
-                "请判断哪一步错了。"
-            ),
             "request": {
                 "session_messages": [
+                    {"role": "user", "content": cop006.stem},
                     {
                         "role": "user",
-                        "content": "我把总行数当作组数，哪一步算错了？",
+                        "content": "我把总行数当作组数，哪一步算错了？请只提示下一步。",
                     }
                 ],
                 "question_id": "COP006",
@@ -127,7 +121,6 @@ async def main() -> None:
         {
             "id": "B05_cache_concept_follow_up",
             "scroll": "连续问答",
-            "direct_prompt": "什么是 Cache？",
             "request": {
                 "session_messages": [
                     {"role": "user", "content": "什么是 Cache？"},
@@ -145,13 +138,8 @@ async def main() -> None:
         },
     ]
 
-    direct_client = OpenAICompatibleClient(
-        api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url,
-        model=settings.llm_model,
-        temperature=settings.llm_temperature,
-        max_tokens=settings.llm_max_tokens,
-        timeout_seconds=settings.llm_timeout_seconds,
+    direct_client = OpenAICompatibleClient.from_settings(
+        settings, api_key=settings.llm_api_key,
     )
     transport = httpx.ASGITransport(app=app)
     results: list[dict[str, Any]] = []
@@ -161,14 +149,7 @@ async def main() -> None:
         timeout=settings.llm_timeout_seconds + 10,
     ) as http:
         for case in cases:
-            direct_messages = (
-                [
-                    {"role": item["role"], "content": item["content"]}
-                    for item in case["request"]["session_messages"]
-                ]
-                if case["id"] == "B05_cache_concept_follow_up"
-                else [{"role": "user", "content": case["direct_prompt"]}]
-            )
+            direct_messages = case["request"]["session_messages"]
             async def call_direct(
                 messages: list[dict[str, str]],
             ) -> tuple[str, float]:
@@ -200,7 +181,8 @@ async def main() -> None:
                 {
                     "id": case["id"],
                     "scene": case["scroll"],
-                    "input": case["direct_prompt"],
+                    "input": direct_messages[-1]["content"],
+                    "session_messages": direct_messages,
                     "direct": {
                         "reply": direct_reply,
                         "elapsed_seconds": direct_seconds,

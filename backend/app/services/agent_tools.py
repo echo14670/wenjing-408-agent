@@ -27,14 +27,14 @@ _CACHE_CAPACITY = re.compile(
     flags=re.IGNORECASE,
 )
 _BLOCK_SIZE = re.compile(
-    r"(?:主存)?块大小\s*(?:为|是|=|＝)?\s*" + _SIZE_PATTERN,
+    r"(?:主存)?块大小\s*(?:改为|为|是|=|＝)?\s*" + _SIZE_PATTERN,
     flags=re.IGNORECASE,
 )
 _MAIN_MEMORY_CAPACITY = re.compile(
     r"主存(?:容量)?\s*(?:为|是|=|＝)?\s*" + _SIZE_PATTERN,
     flags=re.IGNORECASE,
 )
-_ASSOCIATIVITY = re.compile(r"(一|二|两|四|八|\d+)\s*路组相联")
+_ASSOCIATIVITY = re.compile(r"(?<![\d.])(一|二|两|四|八|[+−-]?\d+)\s*路组相联")
 _ADDRESS_BITS = re.compile(
     r"(?:主存)?地址\s*(?:为|是|=|＝)?\s*(\d+)\s*位",
     flags=re.IGNORECASE,
@@ -145,7 +145,7 @@ def _format_number(value: Decimal) -> str:
 def _resolve_address_bits(question: Question) -> int | None:
     address_match = _ADDRESS_BITS.search(question.stem)
     if address_match:
-        return int(address_match.group(1))
+        return int(address_match.group(1)) or None
     if "按字节编址" not in question.stem:
         return None
     memory_match = _MAIN_MEMORY_CAPACITY.search(question.stem)
@@ -155,6 +155,15 @@ def _resolve_address_bits(question: Question) -> int | None:
     if memory_bytes is None:
         return None
     return _power_of_two_bits(memory_bytes)
+
+
+def update_cache_block_size(stem: str, message: str) -> str | None:
+    """以本轮明确给出的块大小补齐或替换原题参数。"""
+    parameter = _BLOCK_SIZE.fullmatch(message.rstrip("。.!！"))
+    if parameter is None:
+        return None
+    updated, count = _BLOCK_SIZE.subn(parameter.group(0), stem, count=1)
+    return updated if count else f"{stem}\n{parameter.group(0)}"
 
 
 def run_calculation_tool(question: Question | None) -> CalculationOutcome:
@@ -227,8 +236,8 @@ def _average_access_time(question: Question) -> CalculationOutcome:
             parsed=parsed,
         )
 
-    cache_unit = "ns" if cache_match.group(2) == "ns" else "cycles"
-    memory_unit = "ns" if memory_match.group(2) == "ns" else "cycles"
+    cache_unit = "ns" if cache_match.group(2).lower() == "ns" else "cycles"
+    memory_unit = "ns" if memory_match.group(2).lower() == "ns" else "cycles"
     if cache_unit != memory_unit:
         return _insufficient(
             tool_name="cache_average_access_time",
@@ -240,14 +249,15 @@ def _average_access_time(question: Question) -> CalculationOutcome:
     miss_rate = Decimal(1) - hit_rate
     serial_average = hit_time + miss_rate * miss_penalty
     concurrent_average = hit_rate * hit_time + miss_rate * miss_penalty
-    uses_serial_model = any(
-        phrase in question.stem
+    explicit_miss_penalty = memory_match.group(0).startswith(("缺失代价", "未命中代价"))
+    uses_serial_model = explicit_miss_penalty or any(
+        phrase in question.stem.casefold()
         for phrase in (
             "调入再访问",
             "串行访问",
-            "先查 Cache",
-            "先访问 Cache",
-            "先访问Cache",
+            "先查 cache",
+            "先访问 cache",
+            "先访问cache",
         )
     )
     average = serial_average if uses_serial_model else concurrent_average
@@ -370,6 +380,8 @@ def _set_associative(question: Question) -> CalculationOutcome:
         )
         if match is None
     ]
+    if resolved_address_bits is None and re.search(r"标记|\btag\b", question.stem, re.IGNORECASE):
+        missing.append("主存地址位宽")
     parsed: dict[str, str | int | float] = {}
     if capacity_match:
         parsed["cache_capacity"] = " ".join(capacity_match.groups())
@@ -389,10 +401,17 @@ def _set_associative(question: Question) -> CalculationOutcome:
     block_size = _bytes(block_match.group(1), block_match.group(2))
     associativity_raw = associativity_match.group(1)
     associativity = (
-        int(associativity_raw)
-        if associativity_raw.isdigit()
-        else _ASSOCIATIVITY_VALUES[associativity_raw]
+        _ASSOCIATIVITY_VALUES[associativity_raw]
+        if associativity_raw in _ASSOCIATIVITY_VALUES
+        else int(associativity_raw.replace("−", "-"))
     )
+    if associativity <= 0:
+        return _insufficient(
+            tool_name="cache_set_associative",
+            reason="相联路数必须是正整数",
+            missing=["有效的相联路数"],
+            parsed=parsed,
+        )
     if capacity is None or block_size is None:
         return _insufficient(
             tool_name="cache_set_associative",

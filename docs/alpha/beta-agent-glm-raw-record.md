@@ -4,13 +4,13 @@
 - 模型：`glm-5.3-flash`
 - 接口：`https://open.bigmodel.cn/api/paas/v4/`
 - 温度：`0.1`；最大 token：`2400`；超时：`45.0` 秒
-- 思考模式：`enabled`；强度：`low`
+- 问径路径发送 `thinking=enabled` 和 `reasoning_effort=low`，直调路径使用服务商默认配置。
 - API Key：只保存在本地 `.env`，不在本文或证据 JSON 中出现
 - 原始 JSON：[evidence/beta-agent-glm-5.3-flash-head-to-head.json](evidence/beta-agent-glm-5.3-flash-head-to-head.json)
 
 ## 测试方法
 
-每个案例使用相同模型、温度、最大 token、超时和用户输入。原始回答直接调用智谱 OpenAI 兼容接口；问径回答调用本项目 FastAPI `/api/chat`，经过题库、资料、确定性计算和引导门禁。
+两条路径使用相同模型、温度、最大 token 和超时。B04 的输入有差异。原始回答直接调用智谱 OpenAI 兼容接口。问径回答调用本项目 FastAPI `/api/chat`，经过题库、资料、确定性计算和引导门禁。修订后的脚本统一了思考配置和对话输入，同配置跑次待补录。
 
 ## 汇总
 

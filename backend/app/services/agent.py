@@ -14,7 +14,11 @@ from openai import AsyncOpenAI
 from app.core.config import Settings
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.question import Question
-from app.services.agent_tools import CalculationOutcome, run_calculation_tool
+from app.services.agent_tools import (
+    CalculationOutcome,
+    run_calculation_tool,
+    update_cache_block_size,
+)
 from app.services.question_store import QuestionStore
 
 
@@ -93,6 +97,19 @@ class OpenAICompatibleClient:
         self._thinking_mode = thinking_mode
         self._reasoning_effort = reasoning_effort
         self._use_direct_transport = use_direct_transport
+
+    @classmethod
+    def from_settings(cls, settings: Settings, *, api_key: str) -> OpenAICompatibleClient:
+        return cls(
+            api_key=api_key,
+            base_url=settings.llm_base_url,
+            model=settings.llm_model,
+            temperature=settings.llm_temperature,
+            max_tokens=settings.llm_max_tokens,
+            timeout_seconds=settings.llm_timeout_seconds,
+            thinking_mode=settings.llm_thinking_mode,
+            reasoning_effort=settings.llm_reasoning_effort,
+        )
 
     def _connection(self) -> AsyncOpenAI:
         return openai_connection(
@@ -377,22 +394,35 @@ class AgentService:
             "组相联",
             "直接映射",
         )
-        candidates = [
-            item.content.strip()
-            for item in payload.session_messages
-            if item.role == "user"
-            and "Cache" in item.content
-            and any(term in item.content for term in calculation_terms)
-            and re.search(r"\d", item.content)
-        ]
-        if not candidates:
+        stem = None
+        for item in payload.session_messages:
+            if item.role != "user":
+                continue
+            content = item.content.strip()
+            if (
+                "cache" in content.casefold()
+                and any(term in content for term in calculation_terms)
+                and re.search(r"\d", content)
+            ):
+                stem = content
+            elif stem is not None:
+                updated = update_cache_block_size(stem, content)
+                if updated is not None:
+                    stem = updated
+                elif not re.search(
+                    r"^(?:我已主动选择查看答案|请(?:继续|重新)计算)|"
+                    r"总行数|组数|组索引|块内偏移|标记位|平均访存",
+                    content,
+                ):
+                    stem = None
+        if stem is None:
             return None
         return Question(
             question_id="USER_INPUT",
             subject="计算机组成原理",
             chapter="",
             question_type="calculation",
-            stem=candidates[-1],
+            stem=stem,
             review_state="pending",
             source_ref="用户原题（未在题库中核验）",
         )
@@ -418,16 +448,7 @@ class AgentService:
         return self._client_factory(api_key)
 
     def _make_default_client(self, api_key: str) -> LLMClient:
-        return OpenAICompatibleClient(
-            api_key=api_key,
-            base_url=self._settings.llm_base_url,
-            model=self._settings.llm_model,
-            temperature=self._settings.llm_temperature,
-            max_tokens=self._settings.llm_max_tokens,
-            timeout_seconds=self._settings.llm_timeout_seconds,
-            thinking_mode=self._settings.llm_thinking_mode,
-            reasoning_effort=self._settings.llm_reasoning_effort,
-        )
+        return OpenAICompatibleClient.from_settings(self._settings, api_key=api_key)
 
     @staticmethod
     def _missing_context_reply(payload: ChatRequest) -> str:
@@ -461,8 +482,7 @@ class AgentService:
                 question_block = (
                     "本题未命中题库。以下内容来自用户原题，不是已核验题库原题，"
                     "不得把相似候选或题库题号当作它的出处。\n"
-                    f"用户原题：{context.user_question.stem}\n"
-                    "请依据用户题干参数推导；缺失条件时先追问。"
+                    "请依据对话中的用户题干和后续补充参数推导；缺失条件时先追问。"
                 )
             else:
                 question_block = (
