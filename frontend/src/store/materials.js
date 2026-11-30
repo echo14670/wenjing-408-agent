@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { loadJSON, saveJSON, removeKey, uid } from '../utils/storage'
 import { chunkMaterial, buildContextChunks } from '../utils/chunkText'
 import { buildExchangePayload, parseExchange } from '../utils/materialExchange'
+import { OTHER_KEY, subjectKeyOf } from '../utils/subjects'
 
 const KEY = 'materials:v1'
 
@@ -34,8 +35,9 @@ export const useMaterialsStore = defineStore('materials', {
     },
 
     /** 从上传接口结果导入资料并切片 */
-    addFromUpload({ title, file_type, extracted_text }) {
+    addFromUpload({ title, file_type, extracted_text, subject }) {
       const text = extracted_text || ''
+      const category = subjectKeyOf(subject) ?? OTHER_KEY
       // 用户重试识别或重复确认同一内容时复用已有资料，避免重复发送上下文。
       const texts = chunkMaterial('', text).map((chunk) => chunk.text)
       const existing = this.items.find((item) =>
@@ -43,13 +45,22 @@ export const useMaterialsStore = defineStore('materials', {
         item.chunks?.length === texts.length &&
         item.chunks.every((chunk, index) => chunk.text === texts[index])
       )
-      if (existing) return existing
+      if (existing) {
+        // 采用这次确认的科目，也允许把已归类资料改回「其余资料」。
+        if (subject !== undefined && existing.subject !== category) {
+          existing.subject = category
+          existing.updated_at = new Date().toISOString()
+          this.persist()
+        }
+        return existing
+      }
       const materialId = uid('mat')
       const now = new Date().toISOString()
       const material = {
         material_id: materialId,
         title: title || `资料 ${this.items.length + 1}`,
         file_type: file_type || 'text',
+        subject: category,
         extracted_text: text,
         chunks: chunkMaterial(materialId, text),
         created_at: now,
@@ -80,6 +91,7 @@ export const useMaterialsStore = defineStore('materials', {
         material_id: c.material_id,
         title: c.title,
         file_type: c.file_type,
+        subject: c.subject ?? OTHER_KEY,
         extracted_text: c.extracted_text,
         chunks: chunkMaterial(c.material_id, c.extracted_text),
         created_at: c.created_at || now,

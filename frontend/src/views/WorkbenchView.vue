@@ -47,6 +47,9 @@ const thread = ref(null)
 const pageScroll = ref(null)
 const fileInput = ref(null)
 const importText = ref('')
+watch(() => materials.pendingImport?.extractedText, text => {
+  importText.value = text ?? ''
+}, { immediate: true })
 const mobileNav = window.matchMedia('(max-width: 800px)')
 const isMobileNav = ref(mobileNav.matches)
 const navOpen = ref(false)
@@ -420,16 +423,15 @@ async function selectFile() {
   fileInput.value?.click()
 }
 
-async function importFile(event) {
+function importFile(event) {
   const file = event.target.files[0]
   event.target.value = ''
   if (!file) return
-  const item = await materials.importFile(file)
-  importText.value = item?.extractedText || ''
+  void materials.importFile(file)
 }
 
 function confirmImport() {
-  if (materials.confirmImport(importText.value)) importText.value = ''
+  materials.confirmImport(importText.value)
 }
 
 function onEscape(event) {
@@ -572,21 +574,58 @@ onBeforeUnmount(() => {
         <p class="wb-lead">导入笔记或文字版讲义，答疑时会选取相关片段。</p>
         <div class="wb-upload">
           <span class="wb-doc-mark" aria-hidden="true"><span class="wb-i wb-i-file"></span></span>
-          <div><strong>导入学习资料</strong><p>支持 TXT、Markdown 和含可选中文字的 PDF。</p></div>
+          <div><strong>导入学习资料</strong><p>支持 TXT、Markdown 和含可选中文字的 PDF，最长等待 60 秒。</p></div>
           <label class="wb-secondary wb-file-button" :class="{ 'wb-disabled': materials.loading }">
             {{ materials.loading ? '正在提取' : '选取文件' }}
             <input ref="fileInput" type="file" :disabled="materials.loading" accept=".txt,.md,.pdf"
               aria-label="选取资料文件" @change="importFile">
           </label>
         </div>
+
+        <!-- 正在提取 -->
+        <p v-if="materials.loading" class="wb-note" role="status">正在提取资料，最长等待 60 秒，请勿关闭页面…</p>
+
+        <!-- 超时：可重试 -->
+        <div v-if="materials.timeout" class="wb-notice wb-warning wb-timeout" role="alert">
+          <span>资料提取超时（超过 60 秒未完成）。</span>
+          <button type="button" class="wb-link" @click="materials.retryImport()">重试</button>
+          <button type="button" class="wb-link" @click="materials.dismissTimeout()">知道了</button>
+        </div>
+
+        <!-- 普通错误 -->
         <p v-if="materials.error" class="wb-notice wb-warning" role="alert">{{ materials.error }}</p>
+
         <div v-if="materials.pendingImport" class="wb-import-preview">
           <h2>预览 {{ materials.pendingImport.name }}</h2>
+          <p v-if="materials.pendingImport.partial" class="wb-notice wb-warning" role="status">
+            部分页面提取失败，以下为已提取内容，可编辑后导入。
+          </p>
           <p v-for="failure in materials.pendingImport.failures" :key="failure" class="wb-note">{{ failure }}</p>
+
+          <!-- 科目归类：默认选中建议科目，可手动改 -->
+          <fieldset class="wb-subject-pick">
+            <legend class="wb-note">归类到（可手动改）</legend>
+            <label v-for="s in subjects" :key="s.key">
+              <input type="radio" name="material-subject" :value="s.key"
+                :checked="materials.pendingImport.subject === s.key"
+                @change="materials.setSubject(s.key)"> {{ s.name }}
+            </label>
+            <label>
+              <input type="radio" name="material-subject" value="other"
+                :checked="materials.pendingImport.subject === 'other'"
+                @change="materials.setSubject('other')"> 其余资料
+            </label>
+          </fieldset>
+
           <textarea v-model="importText" aria-label="提取文本预览" rows="7"></textarea>
-          <button type="button" class="wb-primary" :disabled="!importText.trim()" @click="confirmImport">确认导入</button>
+          <div class="wb-preview-actions">
+            <button type="button" class="wb-primary" :disabled="!importText.trim()" @click="confirmImport">确认导入</button>
+            <button type="button" class="wb-secondary" @click="materials.cancelImport()">取消</button>
+          </div>
         </div>
-        <p v-else-if="materials.lastImport" class="wb-notice" role="status">已导入 {{ materials.lastImport.chunks }} 个片段。</p>
+        <p v-else-if="materials.lastImport" class="wb-notice" role="status">
+          已导入 {{ materials.lastImport.chunks }} 个片段。
+        </p>
         <h2 class="wb-block-heading">已导入资料</h2>
         <ul v-if="materialLibrary.items.length" class="wb-records">
           <li v-for="item in materialLibrary.items" :key="item.material_id" class="wb-material-entry">

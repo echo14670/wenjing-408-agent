@@ -127,6 +127,10 @@ const roundText = JSON.stringify(payload)
 const roundRes = parseExchange(roundText, [])
 assert('导出文件可被重新解析', roundRes.candidates.length === 2)
 assert('往返正文一致', roundRes.candidates[0].extracted_text === sampleItems[0].extracted_text)
+const classified = buildExchangePayload([{ ...sampleItems[0], subject: 'os' }])
+assert('备份保留资料科目', classified.items[0].subject === 'os')
+assert('导入恢复资料科目', parseExchange(JSON.stringify(classified)).candidates[0].subject === 'os')
+assert('旧版备份归入其余资料', roundRes.candidates[1].subject === 'other')
 
 // 12) 旧数据无 extracted_text 时由 chunks 兜底
 const legacy = { material_id: 'mat_old', chunks: [{ text: '切片一' }, { text: '切片二' }] }

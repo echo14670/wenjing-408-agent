@@ -14,6 +14,7 @@ import { useMockStore, isDemoMode } from '@/store/mock'
 import { useWjPracticeStore } from '@/store/wjPractice'
 import { stripAnswerLeak, detectConflict } from '@/utils/claims'
 import { buildIsolationAudit } from '@/utils/practice'
+import { subjectKeyOf } from '@/utils/subjects'
 let sequence = 0
 let activeChat = null
 export function useAnswerFlow({ streamReplies = false } = {}) {
@@ -39,7 +40,10 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
     return result.matchType === 'original' ? 'success' : result.matchType === 'similar' ? 'similar' : 'miss'
   }
   function ensureContext(query) {
-    const chunks = materials.contextFor(query)
+    // 按当前工作台学科限定引用范围；该科无资料时 contextFor 返回空数组（空结果语义）。
+    const subjectName = session.result?.workspaceSubject
+    const subject = subjectName ? subjectKeyOf(subjectName) : null
+    const chunks = materials.contextFor(query, { subject })
     session.contextChunks = chunks
     session.chunkTokens = materials.tokensOf(chunks)
     return chunks

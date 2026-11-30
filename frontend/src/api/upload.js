@@ -2,6 +2,7 @@ import { request } from './client'
 import { API_PATHS } from './paths'
 import { useMockStore, isDemoMode } from '../store/mock'
 import { DEMO_DATA } from '../config/mock'
+import { UPLOAD_TIMEOUT_MS } from '../constants/limits'
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -31,7 +32,9 @@ export async function uploadFile(file, { signal } = {}) {
     method: 'POST',
     data: form,
     baseURL: mockStore.mode === 'apifox' ? '/mock-api' : undefined,
-    signal
+    signal,
+    // 资料提取最长等待 60 秒，前端窗口 65 秒，覆盖统一客户端默认的 10 秒超时。
+    timeout: UPLOAD_TIMEOUT_MS
   })
   return {
     task_id: raw?.task_id ?? '',
