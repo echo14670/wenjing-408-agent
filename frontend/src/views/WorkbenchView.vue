@@ -1,14 +1,18 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import MarkdownExport from '@/components/MarkdownExport.vue'
 import WorkbenchBackup from '@/components/WorkbenchBackup.vue'
 import WorkbenchComposer from '@/components/WorkbenchComposer.vue'
 import ModelConfigDialog from '@/components/layout/ModelConfigDialog.vue'
 import QuestionShareButton from '@/components/QuestionShareButton.vue'
+import LearningHistory from '@/components/LearningHistory.vue'
 import { healthState, refreshHealth } from '@/api/health'
 import { refreshModelProfiles, selectedModel } from '@/api/modelConfig'
 import { errorText } from '@/api/errors'
 import { usePracticeList } from '@/composables/usePracticeList'
+import { UNCLASSIFIED_SUBJECT, useLearningHistory } from '@/composables/useLearningHistory'
+import { attemptRoute } from '@/constants/routes'
 import { useWjPracticeStore } from '@/store/wjPractice'
 import { useAnswerFlow } from '@/composables/useAnswerFlow'
 import { useMaterialsStore } from '@/store/materials'
@@ -16,6 +20,7 @@ import { useSessionStore } from '@/store/session'
 import { useWjHistoryStore } from '@/store/wjHistory'
 import { useWjMaterialsStore } from '@/store/wjMaterials'
 import { renderRich } from '@/utils/md'
+import { DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE } from '@/utils/quiz'
 import '@/styles/workbench.css'
 
 const subjects = [
@@ -31,6 +36,7 @@ const session = useSessionStore()
 const flow = useAnswerFlow({ streamReplies: true })
 const { replyDraft } = flow
 const history = useWjHistoryStore()
+const quizEntry = attemptRoute('', DEFAULT_QUIZ_ID)
 const materials = useWjMaterialsStore()
 const materialLibrary = useMaterialsStore()
 const draft = ref('')
@@ -46,6 +52,8 @@ const isMobileNav = ref(mobileNav.matches)
 const navOpen = ref(false)
 const navCollapsed = ref(false)
 const showSubjects = ref(true)
+const openArchives = ref({})
+const expandedArchives = ref({})
 const sourcesOpen = ref(false)
 const composerOpen = ref(true)
 const showModelConfig = ref(false)
@@ -72,12 +80,49 @@ const sessionIntent = computed(() => {
 })
 const recent = computed(() => history.index.filter(record => record.stem && !record.result?.fromMockFallback)
   .slice().sort((a, b) => b.updatedAt - a.updatedAt))
+const historyRecords = useLearningHistory(recent, subjects)
+const archiveRecords = computed(() => {
+  const groups = Object.create(null)
+  for (const record of historyRecords.value) {
+    const group = groups[record.subjectId] ??= []
+    group.push(record)
+  }
+  return groups
+})
+const historyFilter = computed(() => {
+  const key = route.query.subject
+  return key === UNCLASSIFIED_SUBJECT || subjects.some(item => item.key === key) ? key : ''
+})
+const filteredHistory = computed(() => historyFilter.value
+  ? archiveRecords.value[historyFilter.value] ?? [] : historyRecords.value)
 const scopedRecent = computed(() => recent.value.filter(record =>
   !subject.value || record.result?.workspaceSubject === subject.value.name || record.result?.question?.subject === subject.value.name))
 const scopeLabel = computed(() => subject.value?.name || '全部学科')
 const exampleSubject = computed(() => subject.value || subjects[1])
 const question = computed(() => session.question)
 const questionOptions = computed(() => question.value?.options ?? [])
+let optionSelectionBefore = ''
+let optionTouchStarted = null
+
+function rememberOptionSelection(event) {
+  optionSelectionBefore = window.getSelection()?.toString() ?? ''
+  optionTouchStarted = event.pointerType === 'touch' ? event.timeStamp : null
+}
+
+function preserveOptionSelection(event) {
+  if (event.detail === 0 || event.target instanceof HTMLInputElement) return
+  // 移动端长按释放时，浏览器可能同时发出 click。
+  if (optionTouchStarted !== null && event.timeStamp - optionTouchStarted >= 500) {
+    event.preventDefault()
+    return
+  }
+  const selected = window.getSelection()
+  if (selected?.type === 'Range' && selected.toString() !== optionSelectionBefore
+    && selected.getRangeAt(0).intersectsNode(event.currentTarget)) {
+    event.preventDefault()
+  }
+}
+
 function choiceLetter(value) {
   const letter = value?.trim().toUpperCase() ?? ''
   return /^[A-Z]$/.test(letter) && letter.charCodeAt(0) - 65 < questionOptions.value.length ? letter : ''
@@ -123,15 +168,23 @@ async function newQuestion() {
   composer.value?.focus()
 }
 
-function openPage(view) {
+function openPage(view, key) {
   navOpen.value = false
   sourcesOpen.value = false
-  void router.push({ name: 'workbench', query: { view } })
+  return router.push({ name: 'workbench', query: { view, ...(key && { subject: key }) } })
 }
 
 function openRecord(record) {
   navOpen.value = false
   void router.push({ name: 'workbench', query: queryFor(record) })
+}
+
+function openArchiveRecord(record) {
+  if (record.session) openRecord(record.session)
+  else {
+    navOpen.value = false
+    void router.push(record.route)
+  }
 }
 
 function removeRecord(record) {
@@ -272,23 +325,25 @@ async function searchFromConcept() {
   await fillExample(query, 'search')
 }
 
-function displayReply(content) {
-  if (sessionIntent.value !== 'concept') return renderRich(content)
+function visibleReplyMarkdown(content) {
+  if (sessionIntent.value !== 'concept') return content
   // 概念入口直接答疑，去掉后端通用的题库未命中提示。
   const explanation = content.replace(/^模型知识讲解：未命中题库，内容请结合教材核对。\s*/, '')
-  return renderRich(explanation || content)
+  return explanation || content
 }
 
-const renderedMessages = computed(() => session.visibleMessages.map(message =>
-  message.role === 'user' ? message : { ...message, html: displayReply(message.content) }
-))
+const renderedMessages = computed(() => session.visibleMessages.map(message => {
+  if (message.role === 'user') return message
+  const markdown = visibleReplyMarkdown(message.content)
+  return { ...message, markdown, html: renderRich(markdown) }
+}))
 const shownMessages = computed(() => {
   if (!chatBusy.value || !replyDraft.value) return renderedMessages.value
   return [...renderedMessages.value, {
     id: 'current-chat-draft',
     role: 'assistant',
     kind: 'final',
-    html: displayReply(replyDraft.value),
+    html: renderRich(visibleReplyMarkdown(replyDraft.value)),
     streaming: true
   }]
 })
@@ -430,10 +485,36 @@ onBeforeUnmount(() => {
           我的学科 <span aria-hidden="true">{{ showSubjects ? '⌄' : '›' }}</span>
         </button>
         <div v-if="showSubjects" class="wb-nav-list">
-          <button v-for="item in subjects" :key="item.key" type="button" class="wb-nav-row"
-            :class="{ 'wb-selected': subject?.key === item.key }" @click="openHome(item.key)">
-            <span class="wb-subject-dot" :data-tone="item.key" aria-hidden="true"></span>{{ item.name }}
-          </button>
+          <div v-for="item in subjects" :key="item.key">
+            <div class="wb-archive-heading">
+              <button type="button" class="wb-nav-row" :class="{ 'wb-selected': subject?.key === item.key }"
+                @click="openHome(item.key)">
+                <span class="wb-subject-dot" :data-tone="item.key" aria-hidden="true"></span>{{ item.name }}
+              </button>
+              <button type="button" class="wb-icon-button wb-archive-toggle" :aria-controls="'archive-' + item.key"
+                :aria-expanded="!!openArchives[item.key]" :aria-label="item.name + '学习记录'"
+                @click="openArchives[item.key] = !openArchives[item.key]">
+                <span aria-hidden="true">{{ openArchives[item.key] ? '⌄' : '›' }}</span>
+              </button>
+            </div>
+            <div v-show="openArchives[item.key]" :id="'archive-' + item.key" class="wb-archive">
+              <ul v-if="archiveRecords[item.key]?.length" :aria-label="item.name + '近期记录'">
+                <li v-for="record in archiveRecords[item.key].slice(0, expandedArchives[item.key] ? 15 : 5)" :key="record.key">
+                  <button type="button" class="wb-recent-row" :title="record.title" @click="openArchiveRecord(record)">
+                    {{ record.title }} <small>{{ record.detail }}</small>
+                  </button>
+                </li>
+              </ul>
+              <p v-else class="wb-note">暂无该科学习记录。</p>
+              <div v-if="archiveRecords[item.key]?.length" class="wb-archive-actions">
+                <button v-if="archiveRecords[item.key].length > 5" type="button" class="wb-link"
+                  @click="expandedArchives[item.key] = !expandedArchives[item.key]">
+                  {{ expandedArchives[item.key] ? '收起到 5 条' : '展开至 15 条' }}
+                </button>
+                <button type="button" class="wb-link" @click="openPage('history', item.key)">查看全部</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -472,19 +553,17 @@ onBeforeUnmount(() => {
     <main ref="pageScroll" class="wb-main" :class="{ 'wb-main-session': inSession }">
       <section v-if="page === 'history'" class="wb-lane wb-management">
         <h1>学习记录</h1>
-        <p class="wb-lead">打开一条记录，接着刚才的问题继续学习。</p>
-        <ul v-if="recent.length" class="wb-records">
-          <li v-for="record in recent" :key="record.id" class="wb-managed-record">
-            <button type="button" class="wb-record" @click="openRecord(record)">
-              <span><strong>{{ record.stem }}</strong>
-                <small>{{ record.result?.workspaceIntent === 'concept' ? '问知识点' : '搜题与练习' }} · {{ new Date(record.updatedAt).toLocaleDateString('zh-CN') }}</small>
-              </span>
-              <span aria-hidden="true">↗</span>
-            </button>
-            <button type="button" class="wb-link wb-delete" :aria-label="'删除记录 ' + record.stem" @click="removeRecord(record)">删除</button>
-          </li>
-        </ul>
-        <p v-else class="wb-empty">你在这个工作台的提问和练习会出现在这里。</p>
+        <p class="wb-lead">继续答疑、接着做未交卷的小测，或查看上次成绩。</p>
+        <div class="wb-history-filter">
+          <label for="wb-history-subject">学科</label>
+          <select id="wb-history-subject" :value="historyFilter" @change="openPage('history', $event.target.value)">
+            <option value="">全部学科</option>
+            <option v-for="item in subjects" :key="item.key" :value="item.key">{{ item.name }}</option>
+            <option :value="UNCLASSIFIED_SUBJECT">未归类</option>
+          </select>
+        </div>
+        <LearningHistory :records="filteredHistory" :filtered="!!historyFilter"
+          @open-session="openRecord" @remove-session="removeRecord" />
         <WorkbenchBackup kind="history" />
       </section>
 
@@ -553,11 +632,14 @@ onBeforeUnmount(() => {
               <QuestionShareButton
                 v-if="session.isOriginal && question.questionId && !session.result?.fromMockFallback"
                 :key="question.questionId" :question-id="question.questionId" />
-              <fieldset v-if="questionOptions.length" class="wb-options" :disabled="session.answerRevealed || chatBusy">
+              <fieldset v-if="questionOptions.length" class="wb-options" :disabled="session.answerRevealed || chatBusy"
+                @pointerdown="rememberOptionSelection">
                 <legend class="wb-sr">选择一个选项</legend>
-                <label v-for="(option, index) in questionOptions" :key="index" :class="{ 'wb-option-selected': selection === String.fromCharCode(65 + index) }">
+                <label v-for="(option, index) in questionOptions" :key="index"
+                  :class="{ 'wb-option-selected': selection === String.fromCharCode(65 + index) }"
+                  @click="preserveOptionSelection">
                   <input v-model="selection" type="radio" name="answer" :value="String.fromCharCode(65 + index)">
-                  <span>{{ option }}</span>
+                  <span class="wb-option-text">{{ option }}</span>
                 </label>
               </fieldset>
               <div v-if="!session.answerRevealed" class="wb-question-actions">
@@ -574,7 +656,10 @@ onBeforeUnmount(() => {
                   </strong>
                 </p>
                 <p><b>{{ question.reviewState === 'verified' ? '题库答案' : '参考答案（待核验）' }}</b> {{ question.answer || '题库暂未提供' }}</p>
-                <div v-if="question.solution" class="wb-rich" v-html="renderRich(question.solution)"></div>
+                <template v-if="question.solution">
+                  <div class="wb-rich" v-html="renderRich(question.solution)"></div>
+                  <MarkdownExport :key="session.historyId" :markdown="question.solution" filename="题库解析.md" />
+                </template>
                 <button type="button" class="wb-secondary" :disabled="chatBusy || switching || practiceStatus === 'loading'" @click="loadRecommendations">
                   {{ practiceStatus === 'loading' ? '正在查找练习题…' : '再练一道' }}
                 </button>
@@ -618,6 +703,7 @@ onBeforeUnmount(() => {
                 <div class="wb-assistant-heading"><span class="wb-answer-mark" aria-hidden="true">问</span>
                   <strong>问径</strong><span class="wb-note">{{ message.kind === 'hint' ? '引导提示' : '模型讲解' }}</span></div>
                 <div class="wb-rich" v-html="message.html"></div>
+                <MarkdownExport v-if="message.markdown?.trim()" :markdown="message.markdown" />
                 <p v-if="message.stopped" class="wb-note wb-stopped-note" role="status">已停止生成，可以继续提问。</p>
               </article>
             </template>
@@ -679,6 +765,9 @@ onBeforeUnmount(() => {
           <button v-else type="button" @click="fillExample(exampleSubject.search, 'search')">
             <span class="wb-i wb-i-search" aria-hidden="true"></span>{{ exampleSubject.search }}
           </button>
+          <RouterLink v-if="!subject || subject.key === 'co'" class="wb-secondary" :to="quizEntry">
+            {{ DEFAULT_QUIZ_TITLE }}小测 <span aria-hidden="true">↗</span>
+          </RouterLink>
         </div>
 
         <section v-if="!subject" class="wb-subjects">

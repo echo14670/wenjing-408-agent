@@ -8,7 +8,7 @@ const props = defineProps({ kind: { type: String, required: true } })
 const history = useHistoryStore()
 const materials = useMaterialsStore()
 const isHistory = computed(() => props.kind === 'history')
-const label = computed(() => isHistory.value ? '学习记录' : '资料')
+const label = computed(() => isHistory.value ? '答疑记录' : '资料')
 const store = computed(() => isHistory.value ? history : materials)
 const hasItems = computed(() => (isHistory.value ? history.sessions : materials.items).length > 0)
 const fileInput = ref(null)
@@ -69,6 +69,7 @@ function clear() {
 
 <template>
   <section class="wb-backup" :aria-label="label + '备份'">
+    <p v-if="isHistory" class="wb-note">备份包含答疑记录。小测草稿和成绩保存在当前浏览器。</p>
     <div class="wb-backup-actions">
       <button type="button" class="wb-secondary" :disabled="!hasItems" @click="exportBackup">导出备份</button>
       <button type="button" class="wb-secondary" @click="fileInput?.click()">导入备份</button>

@@ -67,6 +67,14 @@ async function init(attemptId = props.attemptId) {
     phase.value = 'error'
     return
   }
+  if (wanted?.status === ATTEMPT_STATUS.submitted && !Array.isArray(wanted.result?.results)) {
+    loadError.value = {
+      message: '这条作答的成绩记录在当前浏览器中不可用',
+      detail: '成绩未保存完整。可以重新做一套。'
+    }
+    phase.value = 'error'
+    return
+  }
 
   try {
     const loaded = await fetchQuiz(props.quizId, { version: wanted?.version })
