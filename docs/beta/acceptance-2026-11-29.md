@@ -28,8 +28,8 @@
 | 官方 main 生产构建 | 成功，227 modules，主资源 `index-CLijrVyp.js` | [frontend-build.log](evidence-2026-11-29/frontend-build.log) |
 | Alpha 13 项接口回归 | **13/13 通过** | [alpha-acceptance.json](evidence-2026-11-29/alpha-acceptance.json) |
 | 本地组合候选默认前端测试 | **302 条断言通过，0 失败** | [frontend-combined-tests.log](evidence-2026-11-29/frontend-combined-tests.log) |
-| 本地组合候选构建 | 成功，233 modules | 同次构建记录 |
-| Beta 新增统一验收入口 | 18 项中 **11 通过、7 失败** | [beta-acceptance.json](evidence-2026-11-29/beta-acceptance.json) |
+| 本地组合候选构建 | 验收记录为成功，233 modules | 未归档独立日志 |
+| Beta API 检查与发布条件 | API **11 通过、4 失败**；另有 3 项发布条件未满足 | [beta-acceptance.json](evidence-2026-11-29/beta-acceptance.json) |
 | 本地候选发布档自检 | **13/13 通过**，使用 `beta-mock` 可控模型 | [release-check.log](evidence-2026-11-29/release-check.log) |
 | 公开站发布档自检 | **11 通过、2 失败** | [online-release-check.log](evidence-2026-11-29/online-release-check.log) |
 
@@ -37,7 +37,7 @@
 
 ### 3.1 工作台入口、复制与导出
 
-Chromium 和 Edge 各通过：
+Chrome 和 Edge 各通过：
 
 - 首页及计组页进入小测，恢复未交卷草稿和固定成绩。
 - 桌面拖选 COP006 题干与选项后，不误触选择或展开答案。
@@ -48,7 +48,7 @@ Chromium 和 Edge 各通过：
 
 ### 3.2 学习记录与小测恢复
 
-Chromium 1440 px 与 Edge 375 px 均通过：
+Chrome 1440 px 与 Edge 375 px 均通过：
 
 - Alpha 历史备份导入后打开原答疑，恢复过程不重新请求模型。
 - 未交卷小测刷新续答。
@@ -60,7 +60,7 @@ Chromium 1440 px 与 Edge 375 px 均通过：
 
 ### 3.3 停止生成与真实小测
 
-本地组合候选使用真实搜索、真实小测后端和可控流式模型 `beta-mock`。Chromium、Edge 均通过：
+本地组合候选使用真实搜索、真实小测后端和可控流式模型 `beta-mock`。归档中的 `chromium`、`edge` 两组运行均通过。原脚本的 `chromium` 标签对应 Chrome 通道。
 
 - 直接讲解生成一半时停止，保留已到达文字。
 - 停止后迟到分片未写入，输入栏恢复可用。
@@ -88,7 +88,7 @@ COP006 完整题干可用。以下任务书明确要求的变体仍返回 `simil
 
 ### BETA-K-02 · 资料上传仍是 10 秒超时（P1）
 
-Beta 要求文字资料最多等待 60 秒。受控 12 秒慢响应在 **10.08 秒**被前端截断，页面显示“请求超时（10 秒无响应）”，没有进入可编辑预览。`uploadFile` 未覆盖统一客户端默认 `REQUEST_TIMEOUT_MS=10000`。
+Beta 要求文字资料最多等待 60 秒。受控 12 秒慢响应在 **10 107 毫秒**后被前端截断，页面显示“请求超时（10 秒无响应）”，没有进入可编辑预览。`uploadFile` 未覆盖统一客户端默认 `REQUEST_TIMEOUT_MS=10000`。
 
 证据：[upload-timeout.log](evidence-2026-11-29/upload-timeout.log)、[upload-timeout.png](evidence-2026-11-29/upload-timeout.png)。
 
@@ -125,7 +125,7 @@ GitHub Release 最新仍是 `v0.2.0-alpha.2`，未发现基于 Beta 候选的 Wi
 | 答疑与同类题独立会话、停止生成前端逻辑 | 通过 |
 | 工作台入口、复制、Markdown 下载、窄屏 | 通过 |
 | 题号/单位空格归一化 | **失败** |
-| 资料 60 秒等待与重试 | **失败** |
+| 资料 60 秒等待与重试 | **12 秒慢响应失败**；超时重试待复验 |
 | 正式完整候选 | **不存在** |
 | 公开站 Beta | **未部署** |
 | Beta Windows 包 | **不存在** |
@@ -139,23 +139,49 @@ GitHub Release 最新仍是 `v0.2.0-alpha.2`，未发现基于 Beta 候选的 Wi
 4. 在同一候选 SHA 上部署公开站，health 返回正确 `build_commit`，小测接口返回 200。
 5. 生成同 SHA 的 Windows 包，记录 SHA-256 并从干净目录启动。
 6. 用真实模型重跑至少一次直接讲解停止、一次引导等待停止和一条完整答疑。
-7. 重跑 `scripts/beta_acceptance.py`、双浏览器专项和 `scripts/release_check.py --profile release`。
+7. 重跑 API、资料慢上传、双浏览器专项和发布档自检。
 
 ## 七、复跑命令
 
+在正式候选的仓库根目录运行下列命令。先启动工作台与真实搜索、小测后端。脚本默认将新生成的报告和截图写到系统临时目录下的 `wenjing-beta-acceptance`。浏览器脚本需要可解析的 Playwright，或通过 `PLAYWRIGHT_MODULE_PATH` 指定其入口。
+
 ```powershell
-# API 与搜索/小测
-python scripts/beta_acceptance.py `
-  --base http://127.0.0.1:5195 `
-  --output docs/beta/evidence-2026-11-29/beta-acceptance.json
+# API（15 项）
+python scripts/beta_acceptance.py --base http://127.0.0.1:5195
 
-# 发布档（要求候选提交号）
-python scripts/release_check.py --profile release `
-  --base http://127.0.0.1:5195 `
-  --expect-commit <candidate-sha>
-
-# 浏览器；需先安装 Playwright 或设置 PLAYWRIGHT_MODULE_PATH
-node scripts/beta_browser_acceptance.mjs
-node scripts/test-workbench-beta-browser.mjs
-node scripts/test-learning-history-browser.mjs
+# 慢上传探针验证 12 秒响应后能显示可编辑的提取文本
+$env:BETA_BASE_URL = 'http://127.0.0.1:5195'
+node scripts/beta_upload_timeout_probe.mjs
 ```
+
+停止生成脚本依赖能复现归档中 `beta-mock` 等待和分片的模型服务，需要先在候选后端配置该服务。原验收使用的 mock 服务未随本 PR 入库。联调候选包含 PR #51 和 #52 后，可运行各自提供的工作台和学习记录脚本。 [PR #51](https://github.com/echo14670/wenjing-408-agent/pull/51) · [PR #52](https://github.com/echo14670/wenjing-408-agent/pull/52)
+
+```powershell
+# 使用 Chrome 和 Edge 跑停止生成及真实小测
+$env:BETA_BROWSER = 'chrome'
+node scripts/beta_browser_acceptance.mjs
+$env:BETA_BROWSER = 'edge'
+node scripts/beta_browser_acceptance.mjs
+
+# 工作台，分别使用 Chrome 和 Edge
+$env:WORKBENCH_BASE_URL = $env:BETA_BASE_URL
+$env:WORKBENCH_BROWSER = 'chrome'
+node frontend/scripts/test-workbench-beta-browser.mjs
+$env:WORKBENCH_BROWSER = 'msedge'
+node frontend/scripts/test-workbench-beta-browser.mjs
+
+# 学习记录，脚本内运行双浏览器
+$env:HISTORY_BASE_URL = $env:BETA_BASE_URL
+node frontend/scripts/test-learning-history-browser.mjs
+```
+
+公开站部署后，令 `BETA_PUBLIC_URL`、`BETA_CANDIDATE_SHA`、`BETA_MODEL` 分别为站点地址、候选提交号和该候选配置的模型，再运行发布档自检。
+
+```powershell
+python scripts/release_check.py --profile release `
+  --base $env:BETA_PUBLIC_URL `
+  --expect-commit $env:BETA_CANDIDATE_SHA `
+  --expect-model $env:BETA_MODEL
+```
+
+另按第六节验证 60 秒上限和超时重试、Windows 包和同一候选的真实模型。

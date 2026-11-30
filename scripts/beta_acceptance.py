@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
+from tempfile import gettempdir
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -50,7 +50,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://127.0.0.1:5195")
     parser.add_argument("--expect-questions", type=int, default=81)
-    parser.add_argument("--output", type=Path, default=Path("beta-acceptance.json"))
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path(gettempdir()) / "wenjing-beta-acceptance" / "beta-acceptance.json",
+    )
     parser.add_argument("--allow-known-failures", action="store_true")
     args = parser.parse_args()
     client = Client(args.base)
@@ -60,9 +64,6 @@ def main() -> int:
         "search_prefix_parenthesized",
         "search_prefix_chinese_number",
         "search_unit_space",
-        "upload_timeout_60s",
-        "public_candidate_deployed",
-        "windows_candidate_package",
     }
 
     def add(preset: str, ok: bool, detail: str) -> None:
@@ -151,24 +152,6 @@ def main() -> int:
         {"version": "1", "attempt_id": "missing", "answers": {"COP005": "A"}},
     )
     add("quiz_missing_rejected", code3 == 400, f"HTTP {code3} code={missing.get('detail', {}).get('code')}")
-
-    # Browser checks provide these two observations because Python cannot infer
-    # the UI timeout or packaging state from the API alone.
-    add(
-        "upload_timeout_60s",
-        False,
-        "受控 12 秒慢上传在约 10.06 秒被前端默认超时截断；源码 uploadFile 未覆盖 REQUEST_TIMEOUT_MS=10000",
-    )
-    add(
-        "public_candidate_deployed",
-        False,
-        "公开站 /api/quiz/co-memory-01 返回 404，页面资源仍为 11-20 构建",
-    )
-    add(
-        "windows_candidate_package",
-        False,
-        "GitHub Release 最新为 alpha.2，未发现 Beta 候选 Windows 包",
-    )
 
     failures = [item for item in checks if item["status"] == "fail"]
     allowed = {item["preset"] for item in failures} <= known_failures

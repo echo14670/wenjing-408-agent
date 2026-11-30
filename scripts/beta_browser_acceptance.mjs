@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
@@ -12,9 +13,11 @@ const browserKind = process.env.BETA_BROWSER || 'edge'
 const base = process.env.BETA_BASE_URL || 'http://127.0.0.1:5195'
 const evidenceDir = process.env.BETA_EVIDENCE_DIR
   ? resolve(process.env.BETA_EVIDENCE_DIR)
-  : fileURLToPath(new URL('../docs/beta/evidence-2026-11-29/runtime/', import.meta.url))
+  : path.join(tmpdir(), 'wenjing-beta-acceptance')
 mkdirSync(evidenceDir, { recursive: true })
-const channel = browserKind === 'edge' ? 'msedge' : 'chrome'
+const channels = new Map([['edge', 'msedge'], ['chrome', 'chrome'], ['chromium', undefined]])
+if (!channels.has(browserKind)) throw new Error('BETA_BROWSER must be edge, chrome, or chromium')
+const channel = channels.get(browserKind)
 const bank = JSON.parse(await readFile(
   fileURLToPath(new URL('../backend/data/questions.json', import.meta.url)),
   'utf8'
@@ -41,6 +44,7 @@ try {
   await page.getByRole('button', { name: '停止生成' }).click()
   await page.getByText('已停止生成，可以继续提问。', { exact: true }).waitFor()
   await page.waitForTimeout(1_600)
+  assert.equal(await page.getByText('模拟流式答复：', { exact: false }).isVisible(), true)
   assert.equal((await page.getByText('后续停止后不应出现。', { exact: false }).count()), 0)
   assert.equal(await page.getByPlaceholder('写下你的思路，或追问题目的某一步…').isEnabled(), true)
   await page.screenshot({
