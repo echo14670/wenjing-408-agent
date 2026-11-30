@@ -2,13 +2,13 @@
 import { nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { buildQuestionShareUrl } from '@/constants/routes'
+import { copyText } from '@/utils/clipboard'
 
 const props = defineProps({
   questionId: { type: String, required: true }
 })
 
 const router = useRouter()
-const button = ref(null)
 const linkInput = ref(null)
 const manualLink = ref('')
 const message = ref('')
@@ -16,38 +16,22 @@ const message = ref('')
 async function copyQuestionLink() {
   const url = buildQuestionShareUrl(router, props.questionId, window.location.href)
   message.value = ''
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url)
-      manualLink.value = ''
-      message.value = '链接已复制'
-      return
-    }
-  } catch {
-    // HTTP 站点和部分浏览器会限制剪贴板 API。
+  if (await copyText(url)) {
+    manualLink.value = ''
+    message.value = '链接已复制'
+    return
   }
-
   manualLink.value = url
   await nextTick()
   linkInput.value?.focus()
   linkInput.value?.select()
-  try {
-    if (document.execCommand?.('copy')) {
-      manualLink.value = ''
-      message.value = '链接已复制'
-      button.value?.focus()
-      return
-    }
-  } catch {
-    // 留下可选中的链接，方便手动复制。
-  }
   message.value = '请手动复制链接'
 }
 </script>
 
 <template>
   <div class="wb-question-share">
-    <button ref="button" type="button" class="wb-secondary" @click="copyQuestionLink">复制题目链接</button>
+    <button type="button" class="wb-secondary" @click="copyQuestionLink">复制题目链接</button>
     <span class="wb-note" role="status">{{ message }}</span>
     <input v-if="manualLink" ref="linkInput" class="wb-question-share-url"
       type="text" readonly :value="manualLink" aria-label="题目分享链接">
