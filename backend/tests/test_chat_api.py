@@ -105,21 +105,54 @@ def test_user_variant_tool_follows_explicit_missing_parameter(chat_client):
     assert "block_offset_bits: 7" in response.json()["tool_result"]
 
 
-def test_user_variant_does_not_block_unrelated_follow_up(chat_client):
+@pytest.mark.parametrize("follow_up", ["这一步为什么这么算？", "这个结果是怎么得出的？"])
+def test_user_variant_keeps_calculation_for_contextual_follow_up(chat_client, follow_up):
+    client, _ = chat_client
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
+    payload = user_variant_request(stem, follow_up)
+    payload["session_messages"].insert(1, {"role": "assistant", "content": "先算 Cache 的总行数。"})
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 200
+    assert "group_bits: 7" in response.json()["tool_result"]
+
+
+@pytest.mark.parametrize("parameter_update", [
+    "块大小改为 128 B。",
+    "Cache 块大小改为 128 B。",
+    "cache块大小改为128B",
+])
+def test_user_variant_recalculates_after_block_size_change(chat_client, parameter_update):
+    client, _ = chat_client
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
+    response = client.post("/api/chat", json=user_variant_request(stem, parameter_update))
+    assert response.status_code == 200
+    result = response.json()["tool_result"]
+    assert "block_offset_bits: 7" in result
+    assert "group_bits: 6" in result
+    assert "tag_bits: 19" in result
+
+
+@pytest.mark.parametrize("follow_up", [
+    "Cache 和 TLB 有什么区别？",
+    "换个问题，Cache 的组数和 TLB 的表项数分别指什么？",
+])
+def test_user_variant_does_not_block_unrelated_follow_up(chat_client, follow_up):
     client, fake = chat_client
     stem = "主存地址32位，Cache容量32 KB，4路组相联，求标记位数。"
-    response = client.post("/api/chat", json=user_variant_request(stem, "Cache 和 TLB 有什么区别？"))
+    response = client.post("/api/chat", json=user_variant_request(stem, follow_up))
     assert response.status_code == 200
-    assert "Cache 和 TLB" in fake.completed_turns[-1][-1]["content"]
+    assert follow_up in fake.completed_turns[-1][-1]["content"]
     assert response.json()["tool_result"] == ""
+    assert "用户原题（未在题库中核验）" not in response.json()["citations"]
 
 
-def test_guided_variant_follow_up_still_hides_calculation_values(chat_client):
+@pytest.mark.parametrize("follow_up", ["我把总行数当组数，下一步呢？", "这一步为什么这么算？"])
+def test_guided_variant_follow_up_still_hides_calculation_values(chat_client, follow_up):
     client, fake = chat_client
     fake.reply = "因此组索引为 7 位。"
     stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
     response = client.post("/api/chat", json=user_variant_request(
-        stem, "我把总行数当组数，下一步呢？", mode="guided",
+        stem, follow_up, mode="guided",
     ))
     assert response.status_code == 200
     assert "先不直接公布最终答案" in response.json()["reply"]

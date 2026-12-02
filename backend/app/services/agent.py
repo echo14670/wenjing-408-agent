@@ -399,22 +399,28 @@ class AgentService:
             if item.role != "user":
                 continue
             content = item.content.strip()
+            if stem is not None:
+                updated = update_cache_block_size(stem, content)
+                if updated is not None:
+                    stem = updated
+                    continue
             if (
                 "cache" in content.casefold()
                 and any(term in content for term in calculation_terms)
                 and re.search(r"\d", content)
             ):
                 stem = content
-            elif stem is not None:
-                updated = update_cache_block_size(stem, content)
-                if updated is not None:
-                    stem = updated
-                elif not re.search(
-                    r"^(?:我已主动选择查看答案|请(?:继续|重新)计算)|"
+            elif stem is not None and (
+                re.match(r"^(?:换(?:个问题|个题|道题)|另问)", content)
+                or not re.search(
+                    r"^(?:我已主动选择查看答案|(?:请)?(?:继续|重新)(?:算|计算|推导))|"
+                    r"(?:这|那|上|前|下)一?步|(?:这|那)个(?:结果|数值|算式)|"
+                    r"(?:这么|这样)(?:算|推导)|"
                     r"总行数|组数|组索引|块内偏移|标记位|平均访存",
                     content,
-                ):
-                    stem = None
+                )
+            ):
+                stem = None
         if stem is None:
             return None
         return Question(

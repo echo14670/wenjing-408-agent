@@ -27,7 +27,7 @@ _CACHE_CAPACITY = re.compile(
     flags=re.IGNORECASE,
 )
 _BLOCK_SIZE = re.compile(
-    r"(?:主存)?块大小\s*(?:改为|为|是|=|＝)?\s*" + _SIZE_PATTERN,
+    r"(?:Cache\s*|主存)?块大小\s*(?:改为|为|是|=|＝)?\s*" + _SIZE_PATTERN,
     flags=re.IGNORECASE,
 )
 _MAIN_MEMORY_CAPACITY = re.compile(

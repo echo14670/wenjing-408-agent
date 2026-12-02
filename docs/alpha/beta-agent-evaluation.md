@@ -18,7 +18,9 @@
 
 ## 2. 模型与采样参数
 
-11 月 30 日的原始跑次中，问径路径传入了 `thinking=enabled` 和 `reasoning_effort=low`，直调路径使用服务商默认思考配置；B04 的输入也有差异。表中的原始回复与耗时用于记录该次观察。同配置对照仍待复测。
+11 月 30 日的原始跑次中，问径路径传入了 `thinking=enabled` 和 `reasoning_effort=low`，直调路径使用服务商默认思考配置。B04 的输入也有差异。下文的原始回复和耗时保留这一次观察。
+
+12 月 2 日，王圣杰在 `25a7eea` 上用 `glm-5.3-flash` 跑完 5 组同配置、同输入对照。后端 192 项测试通过。引导场景中直调泄露最终答案 1 次，经问径泄露 0 次。后续针对自然追问、换题和带 Cache 前缀改参的修复，使用接口回归用例验证。 [复测记录](https://github.com/echo14670/wenjing-408-agent/pull/55#issuecomment-7339284483)
 
 ```dotenv
 LLM_MODEL=glm-5.3-flash
