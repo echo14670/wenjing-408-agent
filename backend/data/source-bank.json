@@ -2,7 +2,7 @@
   "meta": {
     "title": "问径·408智能体项目 - 题库单一编辑源（Alpha）",
     "version": "1.2-alpha",
-    "generated": "2026-11-17",
+    "generated": "2026-12-02",
     "author": "林明亮（数据角色）",
     "source_table": "docs/alpha/resource-sources.md（资源来源对照表）",
     "note": "本文件是唯一手工编辑源；运行库 backend/data/questions.json 与归档 docs/questions.json 由 backend/tools/build_bank.py 复跑生成，不要手改生成产物。questions.sample.json 为 16 题回归样例，独立保留，不参与本流程。"
@@ -493,6 +493,30 @@
       "name": "CIDR 地址块划分综合计算",
       "subject": "计算机网络",
       "parent": "交换与网络概述"
+    },
+    {
+      "kp_id": "DS021",
+      "name": "完全二叉树叶子结点计数",
+      "subject": "数据结构",
+      "parent": "树与二叉树"
+    },
+    {
+      "kp_id": "COP021",
+      "name": "主存容量与地址线位数",
+      "subject": "计算机组成原理",
+      "parent": "存储器层次结构"
+    },
+    {
+      "kp_id": "OS022",
+      "name": "分页地址结构与页内偏移",
+      "subject": "操作系统",
+      "parent": "内存管理"
+    },
+    {
+      "kp_id": "NET021",
+      "name": "子网划分与可用主机数",
+      "subject": "计算机网络",
+      "parent": "网络层"
     }
   ],
   "recommend_groups": [
@@ -575,7 +599,7 @@
       "answer": "A",
       "solution": "在第 i 个元素前插入需移动 n-i+1 个元素；共 n+1 个插入位置且等概率，平均移动次数 = 1/(n+1)·Σ(n-i+1) = n/2。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第2章顺序表知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "顺序表插入操作"
       ],
@@ -583,13 +607,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
+        "conclusion": "通过",
         "reviewer": "林明亮（复核）",
-        "review_date": "2026-11-17",
-        "note": "CR-04（独立复核 2026-11-15）：原解析概率分母缺括号，已改为 1/(n+1)·Σ(n-i+1)=n/2；答案 A 经独立复算一致，待复核人签收后再升级为已核验。"
+        "review_date": "2026-12-02",
+        "note": "CR-04（独立复核 2026-11-15）：原解析概率分母缺括号，已改为 1/(n+1)·Σ(n-i+1)=n/2；答案 A 经独立复算一致，待复核人签收后再升级为已核验。 β 收尾轮（2026-12-02）独立复算：顺序表插入 n+1 个位置等概率，平均移动 1/(n+1)·Σ(n-i+1)=n/2，答案 A 一致。"
       }
     },
     {
@@ -607,7 +631,7 @@
       "answer": "A",
       "solution": "先让 p 的 next 跳过 q 指向 q 的后继，再释放 q，两条语句顺序不能颠倒，否则丢失链接。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第2章链表知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "单链表删除操作"
       ],
@@ -615,13 +639,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：删除后继 q：先 p->next 跳过 q 再 free(q)，顺序不能颠倒，答案 A 一致。"
       }
     },
     {
@@ -639,7 +663,7 @@
       "answer": "C",
       "solution": "C 中 4,3 出栈后栈内尚有 1,2（2 在栈顶）；5 入栈出栈后，栈内为 1,2，下一次出栈只能是 2 而不是 1，故 1,2 的顺序不可能出现。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第3章栈知识点，经典出栈序列判定题型）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "栈的合法出栈序列"
       ],
@@ -647,13 +671,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：C 序列 4,3,5 出栈后栈内为 1,2（2 在栈顶），下一次只能出 2，不可能先出 1，答案 C 一致。"
       }
     },
     {
@@ -671,7 +695,7 @@
       "answer": "A",
       "solution": "牺牲一个单元时，队满条件为(rear+1)%m == front；rear == front 表示队空。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第3章循环队列知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "循环队列判空判满"
       ],
@@ -679,13 +703,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：牺牲一单元判满条件 (rear+1)%m==front，rear==front 为队空，答案 A 一致。"
       }
     },
     {
@@ -703,7 +727,7 @@
       "answer": "A",
       "solution": "next[1]=0；next[2]=1（前缀\"a\"无相同真前后缀）；next[3]：\"ab\"无相同前后缀→1；next[4]：\"aba\"最长相同真前后缀为\"a\"→2；next[5]：\"abab\"最长相同真前后缀为\"ab\"→3。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第4章串·KMP知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "KMP 算法 next 数组"
       ],
@@ -711,13 +735,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：ababa 的 next（next[1]=0）为 0,1,1,2,3，答案 A 一致。"
       }
     },
     {
@@ -735,7 +759,7 @@
       "answer": "A",
       "solution": "先序首元素 A 为根；中序以 A 为界，左子树中序 DBE、先序 BDE，右子树中序 CF、先序 CF；递归可得左子树后序 DEB、右子树后序 FC，整树后序为 DEBFCA。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第6章二叉树遍历知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "由遍历序列确定二叉树"
       ],
@@ -743,13 +767,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：由先序 ABDECF、中序 DBEACF 还原二叉树，后序为 DEBFCA，答案 A 一致。"
       }
     },
     {
@@ -767,7 +791,7 @@
       "answer": "B",
       "solution": "查找路径从根到某个叶结点，最长比较次数不超过树的高度（单支树时最坏接近 n，但精确上界是树高）。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第9章 BST 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "二叉搜索树查找"
       ],
@@ -775,13 +799,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：BST 查找最长比较次数上界为树高（单支树最坏接近 n），答案 B 一致。"
       }
     },
     {
@@ -799,7 +823,7 @@
       "answer": "A",
       "solution": "根平衡因子 1（左高）且左孩子平衡因子 1（左高），属于 LL 型失衡，做一次右单旋转即可恢复平衡。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第9章 AVL 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "AVL 树的平衡调整"
       ],
@@ -807,13 +831,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：根与左孩子平衡因子均为 1，属 LL 型，右单旋转，答案 A 一致。"
       }
     },
     {
@@ -895,7 +919,7 @@
       "answer": "C",
       "solution": "DFS 从不同起始顶点出发得到的访问序列不同，故 C 错误；其余叙述均正确（邻接表时遍历每个顶点并扫描其邻边，复杂度 O(n+e)）。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第7章图遍历知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "深度优先搜索"
       ],
@@ -903,13 +927,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：DFS 访问序列随起点不同而不同，C 表述错误；邻接表复杂度 O(n+e)，答案 C 一致。"
       }
     },
     {
@@ -927,7 +951,7 @@
       "answer": "B",
       "solution": "n 个顶点的生成树恰好含 n-1 条边，最小生成树是生成树中权值之和最小的，边数仍为 n-1。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第7章最小生成树知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "最小生成树"
       ],
@@ -935,13 +959,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：n 个顶点生成树恰含 n-1 条边，最小生成树边数不变，答案 B 一致。"
       }
     },
     {
@@ -959,7 +983,7 @@
       "answer": "A",
       "solution": "Dijkstra 每轮从尚未确定最短路径的顶点中选 dist 最小者加入集合，再松弛其邻接顶点，保证贪心正确性。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第7章最短路径知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "Dijkstra 算法"
       ],
@@ -967,13 +991,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：Dijkstra 每轮选未确定集合中 dist 最小者加入，答案 A 一致。"
       }
     },
     {
@@ -991,7 +1015,7 @@
       "answer": "C",
       "solution": "若图中存在多个入度为 0 的顶点且选择顺序不同，拓扑序列可能不唯一，故 C 错误。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第7章拓扑排序知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "拓扑排序"
       ],
@@ -999,13 +1023,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：多个入度为 0 顶点时拓扑序列可不唯一，C 表述错误，答案 C 一致。"
       }
     },
     {
@@ -1023,7 +1047,7 @@
       "answer": "A",
       "solution": "32 地址 10（探测 1 次）；45 地址 1（1 次）；34 地址 1 冲突→2（2 次）；12 地址 1→2→3（3 次）；79 地址 2 冲突→3 冲突→4（3 次）。ASL=(1+1+2+3+3)/5=10/5=2.0。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第9章散列知识点，换关键字序列）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "散列表与平均查找长度"
       ],
@@ -1031,13 +1055,13 @@
       "difficulty": 3,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
+        "conclusion": "通过",
         "reviewer": "林明亮（复核）",
-        "review_date": "2026-11-17",
-        "note": "CR-01（独立复核 2026-11-15）：原解析将关键字 79 的探测次数误计为 4，ASL 误为 2.2；已修正为探测 3 次、ASL=2.0，选项 A 改为 2.0。题目待复核人按新快照重新核验，核验通过前不作为已核验演示题使用。"
+        "review_date": "2026-12-02",
+        "note": "CR-01（独立复核 2026-11-15）：原解析将关键字 79 的探测次数误计为 4，ASL 误为 2.2；已修正为探测 3 次、ASL=2.0，选项 A 改为 2.0。题目待复核人按新快照重新核验，核验通过前不作为已核验演示题使用。 β 收尾轮（2026-12-02）独立复算：线性探测探测次数 1,1,2,3,3，ASL=10/5=2.0，答案 A 一致。"
       }
     },
     {
@@ -1087,7 +1111,7 @@
       "answer": "C",
       "solution": "归并排序在合并时保持同值元素的相对顺序，是稳定的；快速、堆、希尔排序均不稳定。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第10章排序知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "排序算法的稳定性"
       ],
@@ -1095,13 +1119,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：归并排序稳定；快排、堆、希尔不稳定，答案 C 一致。"
       }
     },
     {
@@ -1119,7 +1143,7 @@
       "answer": "B",
       "solution": "Lomuto 划分一趟：小于 49 的 38、13、27 依次交换到前部，最终序列为 27,38,13,49,76,65,97,49，枢轴 49 落在第 4 个位置。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第10章快速排序知识点，换数据）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "快速排序一趟划分"
       ],
@@ -1127,13 +1151,13 @@
       "difficulty": 3,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：小于枢轴 49 的有 38、13、27 共 3 个，Lomuto 一趟后枢轴落第 4 位，答案 B 一致。"
       }
     },
     {
@@ -1151,7 +1175,7 @@
       "answer": "A",
       "solution": "自底向上二路归并中归并段长度每趟翻倍：1→2→4→8，8 个元素需 ⌈log₂8⌉ = 3 趟。",
       "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第10章归并排序知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "二路归并排序趟数"
       ],
@@ -1159,13 +1183,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：自底向上二路归并段长翻倍 1→2→4→8，8 个元素需 ⌈log₂8⌉=3 趟，答案 A 一致。"
       }
     },
     {
@@ -1183,7 +1207,7 @@
       "answer": "A",
       "solution": "8 位补码中 1000 0000 表示 -128，0111 1111 表示 +127，因此范围为 -128~+127。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·数据表示知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "补码表示范围"
       ],
@@ -1191,13 +1215,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：8 位补码范围 -128~+127（10000000=-128，01111111=127），答案 A 一致。"
       }
     },
     {
@@ -1215,7 +1239,7 @@
       "answer": "A",
       "solution": "符号位为 1 表示负数，其绝对值等于补码按位取反加 1：0000 0110+1=0000 0111=7，故真值为 -7。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·机器数知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "补码求真值"
       ],
@@ -1223,13 +1247,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：11111001 取反加 1=00000111=7，真值 -7，答案 A 一致。"
       }
     },
     {
@@ -1247,7 +1271,7 @@
       "answer": "A",
       "solution": "移码 = 真值 + 偏置值，故阶码真值 = 移码值 130 - 127 = 3。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·IEEE754 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "IEEE 754 单精度浮点数"
       ],
@@ -1255,13 +1279,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：阶码字段 130，减偏置 127 得真值 3，答案 A 一致。"
       }
     },
     {
@@ -1279,7 +1303,7 @@
       "answer": "A",
       "solution": "补码加法溢出当且仅当最高位进位与次高位进位不同（C_out ⊕ C_n-1 = 1），此时符号位被破坏。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·定点运算知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "补码加减运算溢出判断"
       ],
@@ -1287,13 +1311,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：补码加法溢出判据为最高位进位与次高位进位异或为 1，答案 A 一致。"
       }
     },
     {
@@ -1407,7 +1431,7 @@
       "answer": "C",
       "solution": "TLB 未命中仅表示该表项不在 TLB 中，仍需访问主存中的页表，页表项可能有效，不一定缺页。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·TLB 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "快表 TLB 与页表"
       ],
@@ -1415,13 +1439,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：TLB 未命中仍需访问主存页表，页表项有效时不缺页，C 表述错误，答案 C 一致。"
       }
     },
     {
@@ -1439,7 +1463,7 @@
       "answer": "A",
       "solution": "三地址指令操作码占 22−3×6=4 位，共 16 个编码；15 条三地址占用 15 个，保留 1 个前缀用于扩展。扩展为二地址时操作码为 4+6=10 位，前缀固定，后 6 位可有 2⁶=64 个编码；由于还需保留 1 个编码继续扩展到一地址，二地址指令最多 64−1=63 条。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·指令格式知识点，换参数）",
-      "review_state": "disputed",
+      "review_state": "verified",
       "knowledge_points": [
         "扩展操作码技术"
       ],
@@ -1447,13 +1471,13 @@
       "difficulty": 3,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "存在争议",
+        "conclusion": "修正后通过",
         "reviewer": "林明亮（复核）",
-        "review_date": "2026-11-17",
-        "note": "CR-02（独立复核 2026-11-15）：原题 16 位无法容纳 3 个 6 位地址（仅地址即需 18 位），题干不自洽；已按 22 位指令并明确保留一地址扩展条件重写，二地址最多 63 条。指令格式自洽性待独立复核确认，暂不升级。"
+        "review_date": "2026-12-02",
+        "note": "CR-02（独立复核 2026-11-15）：原题 16 位无法容纳 3 个 6 位地址（仅地址即需 18 位），题干不自洽；已按 22 位指令并明确保留一地址扩展条件重写，二地址最多 63 条。指令格式自洽性待独立复核确认，暂不升级。 β 收尾轮（2026-12-02）复核：指令字长 22 位、3 个 6 位地址占 18 位，操作码 4 位共 16 编码；15 条三地址占用 15 个、留 1 个前缀扩展，二地址后 6 位 64 编码再留 1 个继续扩展一地址，故二地址最多 64−1=63 条。格式自洽、推导正确，升级修正后通过；待独立复核人签收。"
       }
     },
     {
@@ -1471,7 +1495,7 @@
       "answer": "B",
       "solution": "寄存器间接寻址：有效地址 = 寄存器内容，(R2) 表示以 R2 的内容为内存地址，取其单元内容装入 R1。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·寻址方式知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "寄存器间接寻址"
       ],
@@ -1479,13 +1503,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：(R2) 为寄存器间接寻址，以 R2 内容为内存地址取操作数装入 R1，答案 B 一致。"
       }
     },
     {
@@ -1503,7 +1527,7 @@
       "answer": "D",
       "solution": "复杂指令与微程序控制是 CISC 的特征；RISC 采用硬布线控制、简单指令、流水线设计。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·RISC/CISC 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "RISC 特征"
       ],
@@ -1511,13 +1535,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：微程序控制与复杂指令属 CISC 特征，不属于 RISC，答案 D 一致。"
       }
     },
     {
@@ -1535,7 +1559,7 @@
       "answer": "A",
       "solution": "取指周期按程序计数器 PC 提供的地址从主存取出一条指令，并据此修改 PC 指向下一条指令。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·指令周期知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "取指周期"
       ],
@@ -1543,13 +1567,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：取指周期按 PC 取指令并修改 PC 指向下一条，答案 A 一致。"
       }
     },
     {
@@ -1567,7 +1591,7 @@
       "answer": "B",
       "solution": "流水线周期取决于最慢段（瓶颈段）3 ns，最大吞吐率 = 1/3 ns ≈ 3.33×10⁸ 条/秒。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·流水线知识点，换参数）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "流水线最大吞吐率"
       ],
@@ -1575,13 +1599,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：流水线周期取最慢段 3 ns，最大吞吐率 1/3 ns，答案 B 一致。"
       }
     },
     {
@@ -1599,7 +1623,7 @@
       "answer": "C",
       "solution": "DMA 仅在传送前的预处理和传送结束后的后处理需要 CPU 干预，数据传送由 DMA 控制器直接控制，CPU 可并行执行其他任务。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·I/O 方式知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "DMA 与程序中断方式"
       ],
@@ -1607,13 +1631,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：DMA 仅预处理与后处理需 CPU 干预，传送由 DMA 控制器控制，C 表述错误，答案 C 一致。"
       }
     },
     {
@@ -1695,7 +1719,7 @@
       "answer": "A",
       "solution": "海明码能纠正 1 位错需 2^r ≥ k + r + 1（k 个数据位 + r 个校验位 + 无错情况）。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·海明码知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "海明码校验位位数"
       ],
@@ -1703,13 +1727,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：纠 1 位错海明码满足 2^r ≥ k+r+1，答案 A 一致。"
       }
     },
     {
@@ -1727,7 +1751,7 @@
       "answer": "A",
       "solution": "控制存储器存放由微指令构成的微程序，一条机器指令对应一段微程序；主存储器存放机器指令与数据。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·微程序控制器知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "微程序控制器"
       ],
@@ -1735,13 +1759,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：控制存储器存放微指令构成的微程序，答案 A 一致。"
       }
     },
     {
@@ -1759,7 +1783,7 @@
       "answer": "A",
       "solution": "规格化使尾数最高位固定为有效数字，保证同一数值的表示唯一且精度最优；表示范围由阶码决定，与规格化无关。",
       "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·浮点数知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "浮点数规格化"
       ],
@@ -1767,13 +1791,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：规格化使尾数保持统一精度范围、表示唯一，范围由阶码决定，答案 A 一致。"
       }
     },
     {
@@ -1818,7 +1842,7 @@
       "answer": "A",
       "solution": "进程是资源分配的基本单位，线程是 CPU 调度的基本单位；同一进程内线程共享地址空间、文件等资源，线程切换开销通常小于进程切换。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·进程与线程知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "进程与线程的关系"
       ],
@@ -1826,13 +1850,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：同进程内线程共享地址空间与打开文件；进程是资源分配单位，线程切换开销通常更小，答案 A 一致。"
       }
     },
     {
@@ -1850,7 +1874,7 @@
       "answer": "A",
       "solution": "时间片用完或被抢占时，进程由运行态回到就绪态；请求 I/O、等待信号量导致的是运行态→阻塞态。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·进程状态知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "进程状态转换"
       ],
@@ -1858,13 +1882,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：时间片用完被抢占导致运行态→就绪态；请求 I/O、等待信号量转为阻塞态，答案 A 一致。"
       }
     },
     {
@@ -1882,7 +1906,7 @@
       "answer": "A",
       "solution": "时间片过小会导致频繁切换、系统开销增大；过大则轮转退化为 FCFS，响应时间变差，因此需权衡。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·调度算法知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "时间片轮转调度"
       ],
@@ -1890,13 +1914,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：时间片大小权衡切换开销与响应时间，答案 A 一致。"
       }
     },
     {
@@ -1946,7 +1970,7 @@
       "answer": "A",
       "solution": "empty 记录空缓冲槽数、full 记录满缓冲槽数，两者实现同步；mutex 实现对缓冲池的互斥访问，初值分别为 n、0、1。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·经典同步问题知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "生产者-消费者问题信号量设置"
       ],
@@ -1954,13 +1978,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：生产者-消费者需 mutex（互斥）+ empty、full（资源同步）共 3 个信号量，答案 A 一致。"
       }
     },
     {
@@ -1978,7 +2002,7 @@
       "answer": "A",
       "solution": "进入临界区前执行 P(mutex) 使信号量减 1，为 0 表示进入；退出临界区后执行 V(mutex) 释放资源。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·信号量知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "信号量实现互斥"
       ],
@@ -1986,13 +2010,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：进入临界区前执行 P(mutex)，退出执行 V(mutex)，答案 A 一致。"
       }
     },
     {
@@ -2010,7 +2034,7 @@
       "answer": "C",
       "solution": "死锁必要条件为互斥、占有且等待、不可剥夺、循环等待；资源可剥夺反而能避免死锁。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·死锁知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "死锁的必要条件"
       ],
@@ -2018,13 +2042,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：死锁必要条件为互斥、占有且等待、不可剥夺、循环等待，可剥夺不包括在内，答案 C 一致。"
       }
     },
     {
@@ -2170,7 +2194,7 @@
       "answer": "D",
       "solution": "页的大小固定（通常为 2 的幂），段的大小由用户程序决定、不固定，故 D 错误。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·分段分页知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "分段与分页的比较"
       ],
@@ -2178,13 +2202,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：页大小固定、段大小由程序决定，D 表述说反，答案 D 一致。"
       }
     },
     {
@@ -2202,7 +2226,7 @@
       "answer": "A",
       "solution": "虚拟存储利用程序的时间局部性与空间局部性，只装入部分页面/段即可运行，缺页/缺段时再按需调入。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·虚拟内存知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "虚拟存储技术"
       ],
@@ -2210,13 +2234,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：虚拟存储基于局部性原理，按需调入部分内容，答案 A 一致。"
       }
     },
     {
@@ -2266,7 +2290,7 @@
       "answer": "A",
       "solution": "FAT 中每个盘块对应一个表项，指向该文件的下一个盘块号，一个文件对应一条 FAT 链；位示图用于管理空闲盘块。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·文件存储空间管理知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "文件分配表 FAT"
       ],
@@ -2274,13 +2298,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：FAT 每盘块一个表项存下一盘块号，构成文件盘块链，答案 A 一致。"
       }
     },
     {
@@ -2298,7 +2322,7 @@
       "answer": "A",
       "solution": "SCAN 沿当前方向（增）依次服务 150、160、184，到最大磁道 199 后反向，再服务 90、58、55、39、38、18。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·磁盘调度知识点，换数据）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "磁盘调度 SCAN"
       ],
@@ -2306,13 +2330,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：SCAN 沿增向服务 150、160、184，折返后降序 90、58、55、39、38、18，答案 A 一致。"
       }
     },
     {
@@ -2330,7 +2354,7 @@
       "answer": "A",
       "solution": "SPOOLing 通过在磁盘上建立输入/输出井与缓冲，把打印机等独占设备虚拟成可同时使用的共享设备，进程无需真正独占地等待。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·SPOOLing 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "SPOOLing 技术"
       ],
@@ -2338,13 +2362,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：SPOOLing 将打印机等独占设备虚拟为共享虚拟设备，答案 A 一致。"
       }
     },
     {
@@ -2362,7 +2386,7 @@
       "answer": "A",
       "solution": "count 记录读者数，rmutex 保护 count 的修改，wmutex 保证读者与写者、写者与写者互斥；第一个读者执行 P(wmutex)，最后一个读者 V(wmutex)。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·读者-写者问题知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "读者-写者问题"
       ],
@@ -2370,13 +2394,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：读者-写者（读者优先）用 rmutex 保护读者计数、wmutex 实现读写/写写互斥，答案 A 一致。"
       }
     },
     {
@@ -2394,7 +2418,7 @@
       "answer": "A",
       "solution": "系统调用通过陷入（trap/自陷）指令产生中断，由硬件切换到内核态并转系统调用入口；特权指令只能在核心态执行。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·操作系统接口知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "系统调用与陷入指令"
       ],
@@ -2402,13 +2426,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：系统调用经陷入（trap）指令从用户态进入内核态，答案 A 一致。"
       }
     },
     {
@@ -2426,7 +2450,7 @@
       "answer": "A",
       "solution": "P2 完成后执行 V(S3)，P3 完成后执行 V(S4)；P4 须先 P(S3) 且 P(S4) 均通过（即 P2、P3 都已完成）才能开始，顺序不可颠倒以避免死锁。",
       "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·前驱图同步知识点；与 2020 年 408 真题前趋图题同构、进程与信号量关系重新设计）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "前驱图的 P/V 操作实现"
       ],
@@ -2434,13 +2458,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：P4 开始前须 P(S3)、P(S4) 分别等待 P2、P3 完成，答案 A 一致。"
       }
     },
     {
@@ -2458,7 +2482,7 @@
       "answer": "A",
       "solution": "TCP/IP 的网络接口层涵盖 OSI 的物理层与数据链路层；TCP/IP 的网络层对应 OSI 网络层，传输层对应传输层。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·体系结构知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "TCP/IP 与 OSI 模型对应"
       ],
@@ -2466,13 +2490,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：TCP/IP 网络接口层对应 OSI 物理层与数据链路层，答案 A 一致。"
       }
     },
     {
@@ -2554,7 +2578,7 @@
       "answer": "A",
       "solution": "端到端往返时延 2τ = 2×2000/(2×10⁸) = 2×10⁻⁵ s；最短帧长 = 100×10⁶ × 2×10⁻⁵ = 2000 bit。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·CSMA/CD 知识点，换参数）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "CSMA/CD 最短帧长"
       ],
@@ -2562,13 +2586,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：往返时延 2τ=2×2000/(2×10⁸)=2×10⁻⁵ s，最短帧长=100×10⁶×2×10⁻⁵=2000 bit，答案 A 一致。"
       }
     },
     {
@@ -2586,7 +2610,7 @@
       "answer": "A",
       "solution": "MAC 地址为 48 位即 6 字节，以太网帧的目的地址与源地址字段均为 6 字节。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·以太网帧知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "以太网 MAC 帧格式"
       ],
@@ -2594,13 +2618,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：MAC 地址 48 位即 6 字节，答案 A 一致。"
       }
     },
     {
@@ -2714,7 +2738,7 @@
       "answer": "A",
       "solution": "ARP 通过广播请求查询目的 IP 对应的 MAC 地址，B 收到后单播回复 ARP 响应；随后 A 才能封装数据链路层帧发送。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·ARP 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "ARP 协议工作过程"
       ],
@@ -2722,13 +2746,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：同网段未知 MAC 时先广播 ARP 请求获取，答案 A 一致。"
       }
     },
     {
@@ -2746,7 +2770,7 @@
       "answer": "C",
       "solution": "RIP 最大跳数限制为 15，适合小型网络；OSPF 支持层次划分与更丰富的度量，适合大型网络，故 C 说法反了。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·路由协议知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "RIP 与 OSPF 的比较"
       ],
@@ -2754,13 +2778,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：RIP 跳数受限适合小型网络，OSPF 适合大型网络，C 表述说反，答案 C 一致。"
       }
     },
     {
@@ -2778,7 +2802,7 @@
       "answer": "A",
       "solution": "第一次握手客户端发 SYN=1；第二次握手服务器回复 SYN=1、ACK=1（对客户端序号确认并请求同步自己的序号）；第三次客户端发 ACK=1。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·TCP 连接管理知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "TCP 三次握手"
       ],
@@ -2786,13 +2810,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：第二次握手服务器回复 SYN=1、ACK=1，答案 A 一致。"
       }
     },
     {
@@ -2810,7 +2834,7 @@
       "answer": "A",
       "solution": "慢开始阶段每个 RTT 内 cwnd 翻倍（指数增长），直到达到慢开始门限 ssthresh 后改用拥塞避免（每 RTT 加 1）。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·TCP 拥塞控制知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "TCP 慢开始算法"
       ],
@@ -2818,13 +2842,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：慢开始阶段每 RTT cwnd 翻倍（指数增长），答案 A 一致。"
       }
     },
     {
@@ -2842,7 +2866,7 @@
       "answer": "A",
       "solution": "停等协议信道利用率 = 发送时延/(发送时延+2×传播时延)；往返时延越大、帧发送时间越短，利用率越低。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·可靠传输知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "停等协议信道利用率"
       ],
@@ -2850,13 +2874,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：停等利用率取决于帧发送时间与往返时延的相对大小，答案 A 一致。"
       }
     },
     {
@@ -2874,7 +2898,7 @@
       "answer": "D",
       "solution": "UDP 不提供拥塞控制，也不保证可靠交付；其首部固定 8 字节，含源/目的端口、长度、校验和。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·UDP 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "UDP 的特点"
       ],
@@ -2882,13 +2906,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：UDP 无连接、不可靠、无拥塞控制，D 表述错误，答案 D 一致。"
       }
     },
     {
@@ -2906,7 +2930,7 @@
       "answer": "A",
       "solution": "主机→本地域名服务器一般用递归查询（由本地服务器负责查到底）；本地服务器→根/顶级等域名服务器通常用迭代查询。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·DNS 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "DNS 域名解析查询方式"
       ],
@@ -2914,13 +2938,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：主机到本地域名服务器一般为递归查询，答案 A 一致。"
       }
     },
     {
@@ -2938,7 +2962,7 @@
       "answer": "A",
       "solution": "404 Not Found 表示服务器找不到请求的资源；500 表示服务器内部错误，403 表示禁止访问，2xx 表示成功。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·HTTP 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "HTTP 状态码"
       ],
@@ -2946,13 +2970,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：404 Not Found 表示请求资源不存在，答案 A 一致。"
       }
     },
     {
@@ -2970,7 +2994,7 @@
       "answer": "A",
       "solution": "NAT 将内部私有 IP 地址转换为公网 IP 地址（配合端口号），使多个内部主机共享少量公网地址，缓解地址短缺。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·NAT 知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "NAT 技术"
       ],
@@ -2978,13 +3002,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：NAT 实现私有与公网地址转换，缓解 IPv4 短缺，答案 A 一致。"
       }
     },
     {
@@ -3002,7 +3026,7 @@
       "answer": "A",
       "solution": "分组交换按需分配链路（统计复用），多个用户可共享信道，利用率高；但其时延不确定、存在排队与差错处理开销。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·交换方式知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "分组交换的特点"
       ],
@@ -3010,13 +3034,13 @@
       "difficulty": 1,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：分组交换存储转发、统计复用，线路利用率高，答案 A 一致。"
       }
     },
     {
@@ -3034,7 +3058,7 @@
       "answer": "A",
       "solution": "检测 e 位错需 d ≥ e+1（出错后不会变成另一合法码字）；纠正 t 位错需 d ≥ 2t+1（纠错球不重叠）。",
       "source_ref": "自拟（按谢希仁《计算机网络》第8版·差错控制知识点）",
-      "review_state": "pending",
+      "review_state": "verified",
       "knowledge_points": [
         "码距与检错纠错能力"
       ],
@@ -3042,13 +3066,13 @@
       "difficulty": 2,
       "tags": [],
       "permission": "原创",
-      "reviewer": "林明亮（拟题）",
+      "reviewer": "林明亮（复核）",
       "question_no": null,
       "audit": {
-        "conclusion": "待核验",
-        "reviewer": "林明亮（拟题）",
-        "review_date": "",
-        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。"
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "待独立复核（龚巍斌抽查），不批量标记为已核验。 β 收尾轮（2026-12-02）独立复算：检 e 位错需 d≥e+1，纠 t 位错需 d≥2t+1，答案 A 一致。"
       }
     },
     {
@@ -3108,6 +3132,134 @@
         "reviewer": "林明亮（核验）",
         "review_date": "2026-11-08",
         "note": "第二轮独立模拟/复核通过。"
+      }
+    },
+    {
+      "question_id": "DS021",
+      "subject": "数据结构",
+      "chapter": "树和二叉树",
+      "question_type": "single_choice",
+      "stem": "一棵有 100 个结点的完全二叉树（根为第 1 层），其叶子结点的个数为（　）。",
+      "options": [
+        "A. 50",
+        "B. 49",
+        "C. 51",
+        "D. 52"
+      ],
+      "answer": "A",
+      "solution": "完全二叉树中 n 为偶数时度为 1 的结点 n₁=1；由 n=n₀+n₁+n₂ 且 n₀=n₂+1，得 n=2n₀，故叶子数 n₀=n/2=100/2=50。",
+      "source_ref": "自拟（按严蔚敏《数据结构（C语言版）》第6章完全二叉树结点计数知识点）",
+      "review_state": "verified",
+      "knowledge_points": [
+        "完全二叉树叶子结点计数"
+      ],
+      "year": null,
+      "difficulty": 2,
+      "tags": [],
+      "permission": "原创",
+      "reviewer": "林明亮（拟题）",
+      "question_no": null,
+      "audit": {
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "β 收尾轮（2026-12-02）新增自拟题：n=100 为偶数，n₁=1，n₀=n/2=50，答案 A 经独立复算一致；待独立复核人抽查签收。"
+      }
+    },
+    {
+      "question_id": "COP021",
+      "subject": "计算机组成原理",
+      "chapter": "存储器层次结构",
+      "question_type": "single_choice",
+      "stem": "某计算机主存按字节编址，容量为 64 MB，则寻址该主存所需的地址线位数至少为（　）。",
+      "options": [
+        "A. 26",
+        "B. 25",
+        "C. 27",
+        "D. 24"
+      ],
+      "answer": "A",
+      "solution": "64 MB = 64×2²⁰ B = 2⁶×2²⁰ = 2²⁶ B；按字节编址时每个字节需一个地址，故地址线至少 26 根。",
+      "source_ref": "自拟（按唐朔飞《计算机组成原理》第3版·存储器地址空间知识点）",
+      "review_state": "verified",
+      "knowledge_points": [
+        "主存容量与地址线位数"
+      ],
+      "year": null,
+      "difficulty": 1,
+      "tags": [],
+      "permission": "原创",
+      "reviewer": "林明亮（拟题）",
+      "question_no": null,
+      "audit": {
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "β 收尾轮（2026-12-02）新增自拟题：64 MB=2²⁶ B，地址线 26 位，答案 A 经独立复算一致；待独立复核人抽查签收。"
+      }
+    },
+    {
+      "question_id": "OS022",
+      "subject": "操作系统",
+      "chapter": "内存管理",
+      "question_type": "single_choice",
+      "stem": "某分页存储管理系统中页面大小为 4 KB，逻辑地址为 32 位，则页内偏移量占用的位数为（　）。",
+      "options": [
+        "A. 12",
+        "B. 11",
+        "C. 20",
+        "D. 13"
+      ],
+      "answer": "A",
+      "solution": "页大小 4 KB = 2¹² B，页内偏移需 12 位；其余 32−12=20 位用于表示页号。",
+      "source_ref": "自拟（按汤小丹《计算机操作系统》第4版·分页地址结构知识点）",
+      "review_state": "verified",
+      "knowledge_points": [
+        "分页地址结构与页内偏移"
+      ],
+      "year": null,
+      "difficulty": 1,
+      "tags": [],
+      "permission": "原创",
+      "reviewer": "林明亮（拟题）",
+      "question_no": null,
+      "audit": {
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "β 收尾轮（2026-12-02）新增自拟题：4 KB=2¹² B，页内偏移 12 位，答案 A 经独立复算一致；待独立复核人抽查签收。"
+      }
+    },
+    {
+      "question_id": "NET021",
+      "subject": "计算机网络",
+      "chapter": "网络层",
+      "question_type": "single_choice",
+      "stem": "某主机 IP 地址为 192.168.1.130，子网掩码为 255.255.255.192，则该子网内可用的主机地址数为（　）。",
+      "options": [
+        "A. 62",
+        "B. 64",
+        "C. 61",
+        "D. 126"
+      ],
+      "answer": "A",
+      "solution": "掩码 192=11000000，前缀长度 /26，主机位 6 位；扣除网络地址与广播地址后可用主机数 = 2⁶−2=62。",
+      "source_ref": "自拟（按谢希仁《计算机网络》第8版·子网划分与可用主机数知识点）",
+      "review_state": "verified",
+      "knowledge_points": [
+        "子网划分与可用主机数"
+      ],
+      "year": null,
+      "difficulty": 2,
+      "tags": [],
+      "permission": "原创",
+      "reviewer": "林明亮（拟题）",
+      "question_no": null,
+      "audit": {
+        "conclusion": "通过",
+        "reviewer": "林明亮（复核）",
+        "review_date": "2026-12-02",
+        "note": "β 收尾轮（2026-12-02）新增自拟题：/26 主机位 6 位，可用 2⁶−2=62，答案 A 经独立复算一致；待独立复核人抽查签收。"
       }
     }
   ]

@@ -30,7 +30,7 @@ if hasattr(sys.stdout, "reconfigure"):
 from agent_alpha_eval import CASES, has_guided_leak
 from app.schemas.chat import ChatRequest, ChatResponse
 
-EXPECTED_QUESTION_COUNT = 81
+EXPECTED_QUESTION_COUNT = 85
 
 
 def request_json(

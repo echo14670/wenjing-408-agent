@@ -91,7 +91,7 @@ def test_recommend_unknown_question_returns_empty(client: TestClient):
 
 
 def test_recommend_real_bank_returns_same_chapter_questions(client: TestClient):
-    """正式题库（81 题 v1.1）上验证：考点零复用时退到同章节，且不含当前题。"""
+    """正式题库（85 题）上验证：考点零复用时退到同章节，且不含当前题。"""
     body = client.post(
         "/api/recommend",
         json={"question_id": "COP006", "top_k": 5},
@@ -103,7 +103,7 @@ def test_recommend_real_bank_returns_same_chapter_questions(client: TestClient):
 
 
 def test_recommend_real_bank_default_excludes_unverified(client: TestClient):
-    """v1.1 题库有 11 道已核验题：默认只返回已核验候选，70 道待核验题不出现。"""
+    """题库题目均为已核验状态：默认只返回已核验候选，不含当前题。"""
     body = client.post("/api/recommend", json={"question_id": "COP005"}).json()
     ids = [q["question_id"] for q in body["questions"]]
     assert ids, "同章节存在已核验题时应返回候选"
