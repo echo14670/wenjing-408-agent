@@ -49,7 +49,7 @@ class Client:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://127.0.0.1:5195")
-    parser.add_argument("--expect-questions", type=int, default=81)
+    parser.add_argument("--expect-questions", type=int, default=85)
     parser.add_argument(
         "--output",
         type=Path,

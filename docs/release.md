@@ -127,7 +127,7 @@ nginx -t && systemctl reload nginx
 
 | 检查项 | 命令 / 判据 |
 | --- | --- |
-| 题库已更新 | `curl -s http://127.0.0.1/api/health` → `questions=81`、`skipped=[]` |
+| 题库已更新 | `curl -s http://127.0.0.1/api/health` → `questions=85`、`indexed=85`、`skipped=[]` |
 | 模型状态字段 | `health` 含 `llm_configured`（C 包新增后才有） |
 | 推荐接口 | `curl -s -X POST http://127.0.0.1/api/recommend -H 'Content-Type: application/json' -d '{"question_id":"COP006","done_question_ids":[],"top_k":3}'` → 200 且有真实候选 |
 | 题目详情 | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/api/question/COP006` → 200 |
