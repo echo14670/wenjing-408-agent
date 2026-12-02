@@ -105,7 +105,7 @@ def test_user_variant_tool_follows_explicit_missing_parameter(chat_client):
     assert "block_offset_bits: 7" in response.json()["tool_result"]
 
 
-@pytest.mark.parametrize("follow_up", ["这一步为什么这么算？", "这个结果是怎么得出的？"])
+@pytest.mark.parametrize("follow_up", ["这一步为什么这么算？", "这个结果是怎么得出的？", "能详细解释一下吗？", "请再讲一遍。"])
 def test_user_variant_keeps_calculation_for_contextual_follow_up(chat_client, follow_up):
     client, _ = chat_client
     stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
@@ -120,6 +120,8 @@ def test_user_variant_keeps_calculation_for_contextual_follow_up(chat_client, fo
     "块大小改为 128 B。",
     "Cache 块大小改为 128 B。",
     "cache块大小改为128B",
+    "如果 Cache 块大小改为 128 B 呢？",
+    "块大小改为128B？",
 ])
 def test_user_variant_recalculates_after_block_size_change(chat_client, parameter_update):
     client, _ = chat_client
@@ -134,6 +136,7 @@ def test_user_variant_recalculates_after_block_size_change(chat_client, paramete
 
 @pytest.mark.parametrize("follow_up", [
     "Cache 和 TLB 有什么区别？",
+    "能详细解释一下 TLB 吗？",
     "换个问题，Cache 的组数和 TLB 的表项数分别指什么？",
 ])
 def test_user_variant_does_not_block_unrelated_follow_up(chat_client, follow_up):
@@ -146,7 +149,7 @@ def test_user_variant_does_not_block_unrelated_follow_up(chat_client, follow_up)
     assert "用户原题（未在题库中核验）" not in response.json()["citations"]
 
 
-@pytest.mark.parametrize("follow_up", ["我把总行数当组数，下一步呢？", "这一步为什么这么算？"])
+@pytest.mark.parametrize("follow_up", ["我把总行数当组数，下一步呢？", "这一步为什么这么算？", "能详细解释一下吗？"])
 def test_guided_variant_follow_up_still_hides_calculation_values(chat_client, follow_up):
     client, fake = chat_client
     fake.reply = "因此组索引为 7 位。"

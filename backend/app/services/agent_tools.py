@@ -159,7 +159,9 @@ def _resolve_address_bits(question: Question) -> int | None:
 
 def update_cache_block_size(stem: str, message: str) -> str | None:
     """以本轮明确给出的块大小补齐或替换原题参数。"""
-    parameter = _BLOCK_SIZE.fullmatch(message.rstrip("。.!！"))
+    statement = re.sub(r"^(?:如果|假如|假设|若)\s*", "", message.strip())
+    statement = re.sub(r"(?:呢|吗)?[。.!！?？]*$", "", statement).strip()
+    parameter = _BLOCK_SIZE.fullmatch(statement)
     if parameter is None:
         return None
     updated, count = _BLOCK_SIZE.subn(parameter.group(0), stem, count=1)
