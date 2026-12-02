@@ -105,7 +105,39 @@ try {
     const body = requests.filter(r => r.url === '/chat').at(-1).body
     assert.equal(body.session_messages[0].content, stem)
     assert.ok(body.session_messages.some(m => m.content.includes('我已主动选择查看答案')))
-    assert.ok(body.session_messages.length <= 8)
+    assert.ok(body.session_messages.length <= 30)
+  })
+  await check('长对话和恢复历史继续发送早期的改参及换题信息', async ({ flow, history, session, requests }) => {
+    const original = 'Cache 容量 32 KB，四路组相联，块大小 64 B，求组索引位数'
+    const change = '如果块大小换成 128 B，索引是多少位？'
+    const newTopic = '换个问题，TLB 有什么用？'
+    await flow.load({ q: original, mode: 'guided' })
+    await flow.followUp(change)
+    await flow.followUp(newTopic)
+    for (let i = 0; i < 16; i++) {
+      session.addMessage({ role: 'user', content: '这一段的疑问 ' + i })
+      session.addMessage({ role: 'assistant', content: '解释 ' + i })
+    }
+    const id = session.historyId
+    await flow.followUp('能再说说为什么吗？')
+    assert.equal(flow.resume(id), true)
+    await flow.followUp('请从上一步讲起')
+    const chat = requests.filter(r => r.url === '/chat').at(-1).body.session_messages
+    const users = chat.filter(message => message.role === 'user').map(message => message.content)
+    assert.equal(users[0], original)
+    assert.equal(users[1], change)
+    assert.equal(users[2], newTopic)
+    assert.equal(users.at(-1), '请从上一步讲起')
+    assert.ok(chat.length <= 30)
+    assert.ok(chat.filter(message => message.role === 'assistant').length <= 3)
+    assert.ok(history.messagesForSession(id).some(message => message.content === change))
+    assert.ok(history.messagesForSession(id).some(message => message.content === newTopic))
+    for (let i = 0; i < 32; i++) session.addMessage({ role: 'user', content: '继续追问 ' + i })
+    await flow.followUp('请总结到目前为止的推导')
+    const capped = requests.filter(r => r.url === '/chat').at(-1).body.session_messages
+    assert.equal(capped.length, 30)
+    assert.ok(capped.every(message => message.content !== original))
+    assert.equal(capped.at(-1).content, '请总结到目前为止的推导')
   })
   await check('追问失败重试不会新增重复用户消息', async ({ flow, session, setFail }) => {
     await flow.load({ q: stem, mode: 'direct' })

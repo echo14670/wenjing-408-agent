@@ -70,10 +70,10 @@ try {
       { role: 'user', content: '请给我一个提示' }
     ])
   })
-  await check('长对话仍保留原题且仅携带最近三轮', ({ history }) => {
+  await check('长对话保留原题和较早用户消息，只携带最近的助手回复', ({ history }) => {
     history.createSession({ mode: 'direct', questionStem: '原始题干' })
     for (let i = 0; i < 10; i++) history.appendMessage(history.currentSessionId, { role: i % 2 ? 'assistant' : 'user', content: String(i) })
-    assert.deepEqual(history.currentMessages.map(m => m.content), ['原始题干', '4', '5', '6', '7', '8', '9'])
+    assert.deepEqual(history.currentMessages.map(m => m.content), ['原始题干', '0', '2', '4', '5', '6', '7', '8', '9'])
   })
   await check('引导模式首次不显示参考答案和完整解析', async ({ history, search, render }) => {
     history.createSession({ mode: 'guided', questionId: question.question_id, questionStem: question.stem })
