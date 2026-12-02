@@ -36,8 +36,10 @@ _MAIN_MEMORY_CAPACITY = re.compile(
 _WAYS_VALUE = r"(一|二|两|四|八|[+−-]?\d+)"
 _ASSOCIATIVITY = re.compile(rf"(?<![\d.]){_WAYS_VALUE}\s*路组相联")
 _WAYS_UPDATE = re.compile(
-    rf"(?:(?:采用|按|(?:组相联|相联)?路数\s*(?:为|是|=|＝)?)\s*)?"
-    rf"{_WAYS_VALUE}\s*路(?:组相联|相联)?"
+    r"(?:Cache\s*(?:的\s*)?)?"
+    r"(?:(?:采用|使用|按|为|(?:组相联|相联)?路数\s*(?:为|是|=|＝)?)\s*)?"
+    rf"{_WAYS_VALUE}\s*路(?:组相联|相联)?",
+    flags=re.IGNORECASE,
 )
 _ADDRESS_BITS = re.compile(
     r"(?:主存)?地址(?:位宽|位数)?\s*(?:为|是|=|＝)?\s*(\d+)\s*位",
@@ -71,7 +73,7 @@ _ACCESS_TIME_PARAMETERS = (_HIT_RATE, _CACHE_TIME, _MAIN_MEMORY_TIME)
 _ACCESS_TIME_TERMS = ("命中率", "平均访问时间", "缺失代价", "未命中代价")
 
 _CHANGE_VALUE = re.compile(
-    r"改[为成到]|换[为成到]|变[为成]|设[为成]|调(?:整)?[为到]|"
+    r"改[为成到用]|换[为成到用]|变[为成]|设[为成]|调(?:整)?[为到]|"
     r"(?:提高|降低|升|降)到|用(?=\s*\d)"
 )
 _CONDITIONAL_START = re.compile(r"^(?:那\s*)?(?:如果|假如|假设|若|其[他余]条件不变)")
@@ -206,7 +208,7 @@ def _resolve_address_bits(question: Question) -> int | None:
 
 
 def _cache_parameters(stem: str) -> tuple[re.Pattern[str], ...]:
-    if "直接映射" in stem or "组相联" in stem:
+    if _LAYOUT_TERM.search(stem):
         return _LAYOUT_PARAMETERS
     if any(term in stem for term in _ACCESS_TIME_TERMS):
         return _ACCESS_TIME_PARAMETERS
@@ -254,7 +256,7 @@ def update_cache_conditions(stem: str, message: str) -> str | None:
         if mapping and parameters == _LAYOUT_PARAMETERS and (
             conditional or _STATEMENT_END.fullmatch(normalized[mapping.end():])
         ):
-            revised_stem = _LAYOUT_TERM.sub(mapping.group(1), revised_stem)
+            revised_stem = _LAYOUT_TERM.sub(mapping.group(1), revised_stem, count=1)
         for pattern in parameters:
             matcher = _WAYS_UPDATE if pattern is _ASSOCIATIVITY else pattern
             match = matcher.match(normalized)
@@ -295,10 +297,12 @@ def update_cache_conditions(stem: str, message: str) -> str | None:
     # 路数和命中率的标签也用于识别题型，清掉数值时保留标签。
     problem_labels = {_ASSOCIATIVITY: "组相联", _HIT_RATE: "命中率"}
     for pattern, condition in updates.items():
+        # 路数赋值同时指定了组相联映射，应替换之前的映射方式。
+        target = _LAYOUT_TERM if pattern is _ASSOCIATIVITY else pattern
         if condition is None:
-            revised_stem = pattern.sub(problem_labels.get(pattern, ""), revised_stem)
+            revised_stem = target.sub(problem_labels.get(pattern, ""), revised_stem)
         else:
-            revised_stem, count = pattern.subn(lambda _: condition, revised_stem, count=1)
+            revised_stem, count = target.subn(lambda _: condition, revised_stem, count=1)
             if not count:
                 revised_stem += f"\n{condition}"
     return revised_stem if revised_stem != stem else None

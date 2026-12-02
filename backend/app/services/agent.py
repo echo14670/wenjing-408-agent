@@ -228,7 +228,7 @@ _CONTEXT_REFERENCE = re.compile(
 _CALCULATION_REFERENCE = re.compile(
     r"组索引|组号|块内偏移|标记位|分组|组数|行数|路数|块大小|容量|命中率|平均访存"
 )
-_GENERIC_SUBJECTS = {"公式", "结果", "答案", "算式", "规则", "步骤", "过程", "做法", "解法"}
+_GENERIC_SUBJECTS = {"那", "那么", "公式", "结果", "答案", "算式", "规则", "步骤", "过程", "做法", "解法"}
 
 
 def _is_standalone_concept_question(content: str, *, continuing: bool) -> bool:
@@ -617,10 +617,11 @@ class AgentService:
     def _build_messages(
         payload: ChatRequest, context: AgentContext,
     ) -> list[dict[str, str]]:
-        recent = payload.session_messages[-12:]
+        active_messages = payload.session_messages[context.topic_start:]
+        recent = active_messages[-12:]
         messages = [{"role": message.role, "content": message.content} for message in recent]
-        if context.topic_start < len(payload.session_messages) - len(recent):
-            opening = payload.session_messages[context.topic_start]
+        if len(active_messages) > len(recent):
+            opening = active_messages[0]
             # 补上被截断的当前题干。已更新的条件仍作为用户消息，未加入工具计算结果。
             messages[0] = (
                 {"role": "user", "content": f"当前题干和已补充的条件：\n{context.user_question.stem}"}

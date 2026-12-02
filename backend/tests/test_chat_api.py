@@ -215,6 +215,34 @@ def test_cache_changes_accumulate_and_survive_a_follow_up(chat_client):
     assert follow_up.json()["tool_result"] == result
 
 
+@pytest.mark.parametrize("opening_mapping, change", [
+    ("直接映射", "如果改用 8 路组相联，组索引和标记位是多少？"),
+    ("直接映射", "Cache 改用 8 路组相联，组索引和标记位是多少？"),
+    ("全相联", "如果改用 8 路组相联，组索引和标记位是多少？"),
+])
+def test_cache_mapping_change_replaces_the_previous_layout(chat_client, opening_mapping, change):
+    client, _ = chat_client
+    stem = f"主存地址32位，Cache容量32 KB，块大小64 B，采用{opening_mapping}，求标记位。"
+    response = client.post("/api/chat", json=user_variant_request(stem, change))
+    assert response.status_code == 200
+    tool_result = response.json()["tool_result"]
+    assert "sets: 64; group_bits: 6; associativity: 8" in tool_result
+    assert "tag_bits: 20" in tool_result
+    assert "index_bits:" not in tool_result
+
+
+def test_cache_mapping_can_change_back_to_direct(chat_client):
+    client, _ = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        _LAYOUT_STEM, "如果改用直接映射，索引和标记位是多少？",
+    ))
+    assert response.status_code == 200
+    tool_result = response.json()["tool_result"]
+    assert "index_bits: 9" in tool_result
+    assert "tag_bits: 17" in tool_result
+    assert "group_bits:" not in tool_result
+
+
 def test_cache_follow_up_can_update_a_different_calculation_family(chat_client):
     client, _ = chat_client
     response = client.post("/api/chat", json=user_variant_request(
@@ -275,13 +303,13 @@ def test_new_cache_problem_does_not_borrow_old_parameters(chat_client):
 ])
 def test_cache_topic_switch_stays_switched_after_an_elliptical_question(chat_client, new_topic):
     client, fake = chat_client
-    response = client.post("/api/chat", json=user_variant_request(
-        _LAYOUT_STEM, new_topic, "那为什么要这样做？",
-    ))
+    payload = user_variant_request(_LAYOUT_STEM, new_topic, "那为什么要这样做？")
+    payload["session_messages"].insert(1, {"role": "assistant", "content": "上道题的组索引是 7 位。"})
+    response = client.post("/api/chat", json=payload)
     assert response.status_code == 200
     assert response.json()["tool_result"] == ""
     assert response.json()["citations"] == []
-    assert new_topic in [message["content"] for message in fake.messages]
+    assert fake.messages == payload["session_messages"][2:]
 
 
 def test_older_cache_changes_are_available_to_the_guided_model(chat_client):
