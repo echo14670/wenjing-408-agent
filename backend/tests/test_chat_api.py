@@ -77,6 +77,298 @@ def chat_request(*, mode: str = "guided") -> dict:
     }
 
 
+def user_variant_request(*turns: str, mode: str = "direct") -> dict:
+    return {
+        "session_messages": [{"role": "user", "content": turn} for turn in turns],
+        "question_id": None,
+        "mode": mode,
+    }
+
+
+@pytest.mark.parametrize("ways", ["0", "-4"])
+def test_user_variant_rejects_nonpositive_associativity(chat_client, ways):
+    client, fake = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        f"主存地址32位，Cache容量32 KB，块大小64 B，{ways} 路组相联，求标记位数。",
+    ))
+    assert response.status_code == 200
+    assert "相联路数" in response.json()["reply"]
+    assert response.json()["tool_result"] == ""
+    assert fake.completed_turns == []
+
+
+def test_user_variant_tool_follows_explicit_missing_parameter(chat_client):
+    client, _ = chat_client
+    stem = "主存地址32位，cache容量32 KB，4路组相联，求块内偏移、组索引、标记位数。"
+    response = client.post("/api/chat", json=user_variant_request(stem, "块大小是 128 B。"))
+    assert response.status_code == 200
+    assert "block_offset_bits: 7" in response.json()["tool_result"]
+
+
+@pytest.mark.parametrize("follow_up", ["这一步为什么这么算？", "这个结果是怎么得出的？", "能详细解释一下吗？", "请再讲一遍。"])
+def test_user_variant_keeps_calculation_for_contextual_follow_up(chat_client, follow_up):
+    client, _ = chat_client
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
+    payload = user_variant_request(stem, follow_up)
+    payload["session_messages"].insert(1, {"role": "assistant", "content": "先算 Cache 的总行数。"})
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 200
+    assert "group_bits: 7" in response.json()["tool_result"]
+
+
+@pytest.mark.parametrize("parameter_update", [
+    "块大小改为 128 B。",
+    "Cache 块大小改为 128 B。",
+    "cache块大小改为128B",
+    "如果 Cache 块大小改为 128 B 呢？",
+    "块大小改为128B？",
+])
+def test_user_variant_recalculates_after_block_size_change(chat_client, parameter_update):
+    client, _ = chat_client
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
+    response = client.post("/api/chat", json=user_variant_request(stem, parameter_update))
+    assert response.status_code == 200
+    result = response.json()["tool_result"]
+    assert "block_offset_bits: 7" in result
+    assert "group_bits: 6" in result
+    assert "tag_bits: 19" in result
+
+
+@pytest.mark.parametrize("follow_up", [
+    "Cache 和 TLB 有什么区别？",
+    "能详细解释一下 TLB 吗？",
+    "换个问题，Cache 的组数和 TLB 的表项数分别指什么？",
+])
+def test_user_variant_does_not_block_unrelated_follow_up(chat_client, follow_up):
+    client, fake = chat_client
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，求标记位数。"
+    response = client.post("/api/chat", json=user_variant_request(stem, follow_up))
+    assert response.status_code == 200
+    assert follow_up in fake.completed_turns[-1][-1]["content"]
+    assert response.json()["tool_result"] == ""
+    assert "用户原题（未在题库中核验）" not in response.json()["citations"]
+
+
+@pytest.mark.parametrize("follow_up", ["我把总行数当组数，下一步呢？", "这一步为什么这么算？", "能详细解释一下吗？"])
+def test_guided_variant_follow_up_still_hides_calculation_values(chat_client, follow_up):
+    client, fake = chat_client
+    fake.reply = "因此组索引为 7 位。"
+    stem = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
+    response = client.post("/api/chat", json=user_variant_request(
+        stem, follow_up, mode="guided",
+    ))
+    assert response.status_code == 200
+    assert "先不直接公布最终答案" in response.json()["reply"]
+    assert response.json()["tool_result"] == ""
+
+
+_LAYOUT_STEM = "主存地址32位，Cache容量32 KB，4路组相联，块大小64 B，求组索引位数。"
+
+
+@pytest.mark.parametrize("mode", ["direct", "guided"])
+def test_cache_explanation_follows_student_progress(chat_client, mode):
+    client, fake = chat_client
+    payload = user_variant_request(_LAYOUT_STEM, mode=mode)
+    fake.reply = "先用容量除以块大小，得到 Cache 的总行数。"
+    first = client.post("/api/chat", json=payload).json()
+    payload["session_messages"].extend([
+        {"role": "assistant", "content": first["reply"]},
+        {"role": "user", "content": "我没听懂，能再讲一遍吗？"},
+    ])
+    fake.replies = ["因此组索引为 7 位。", "先找每组有几行，再想一想要怎么分组。"]
+
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    if mode == "guided":
+        assert body["reply"].endswith("先找每组有几行，再想一想要怎么分组。")
+        assert body["tool_result"] == ""
+    else:
+        assert "group_bits: 7" in body["tool_result"]
+    assert fake.messages[-2:] == payload["session_messages"][-2:]
+
+
+def test_cache_changes_accumulate_and_survive_a_follow_up(chat_client):
+    client, _ = chat_client
+    payload = user_variant_request(
+        _LAYOUT_STEM,
+        "如果 Cache 块大小改为 128 B，组索引会变成多少位？",
+    )
+    first = client.post("/api/chat", json=payload)
+    assert first.status_code == 200
+    assert "group_bits: 6" in first.json()["tool_result"]
+    payload["session_messages"].extend([
+        {"role": "assistant", "content": first.json()["reply"]},
+        {"role": "user", "content": "其他条件不变，Cache 容量改成 64 KB，相联路数改为 8 路。"},
+    ])
+    revised = client.post("/api/chat", json=payload)
+    assert revised.status_code == 200
+    result = revised.json()["tool_result"]
+    assert "cache_lines: 512; sets: 64; group_bits: 6; associativity: 8;" in result
+    assert "block_offset_bits: 7" in result
+    payload["session_messages"].extend([
+        {"role": "assistant", "content": revised.json()["reply"]},
+        {"role": "user", "content": "我按你的分法算出了总行数，后面该怎么做？"},
+    ])
+    follow_up = client.post("/api/chat", json=payload)
+    assert follow_up.status_code == 200
+    assert follow_up.json()["tool_result"] == result
+
+
+@pytest.mark.parametrize("opening_mapping, change", [
+    ("直接映射", "如果改用 8 路组相联，组索引和标记位是多少？"),
+    ("直接映射", "Cache 改用 8 路组相联，组索引和标记位是多少？"),
+    ("全相联", "如果改用 8 路组相联，组索引和标记位是多少？"),
+])
+def test_cache_mapping_change_replaces_the_previous_layout(chat_client, opening_mapping, change):
+    client, _ = chat_client
+    stem = f"主存地址32位，Cache容量32 KB，块大小64 B，采用{opening_mapping}，求标记位。"
+    response = client.post("/api/chat", json=user_variant_request(stem, change))
+    assert response.status_code == 200
+    tool_result = response.json()["tool_result"]
+    assert "sets: 64; group_bits: 6; associativity: 8" in tool_result
+    assert "tag_bits: 20" in tool_result
+    assert "index_bits:" not in tool_result
+
+
+def test_cache_mapping_can_change_back_to_direct(chat_client):
+    client, _ = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        _LAYOUT_STEM, "如果改用直接映射，索引和标记位是多少？",
+    ))
+    assert response.status_code == 200
+    tool_result = response.json()["tool_result"]
+    assert "index_bits: 9" in tool_result
+    assert "tag_bits: 17" in tool_result
+    assert "group_bits:" not in tool_result
+
+
+def test_cache_follow_up_can_update_a_different_calculation_family(chat_client):
+    client, _ = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        "Cache 命中率 90%，Cache 访问时间 10 ns，未命中代价 100 ns，求平均访问时间。",
+        "若命中率提高到 95%，其他条件不变，时间是多少？",
+    ))
+    assert response.status_code == 200
+    assert "average_access_time_ns: 15;" in response.json()["tool_result"]
+
+
+def test_cache_missing_block_size_accepts_an_unambiguous_short_answer(chat_client):
+    client, _ = chat_client
+    payload = user_variant_request("主存地址32位，Cache容量32 KB，4路组相联，求组索引。")
+    first = client.post("/api/chat", json=payload)
+    assert first.status_code == 200
+    assert "缺少：块大小" in first.json()["reply"]
+    payload["session_messages"].extend([
+        {"role": "assistant", "content": first.json()["reply"]},
+        {"role": "user", "content": "128 B"},
+    ])
+    second = client.post("/api/chat", json=payload)
+    assert second.status_code == 200
+    assert "group_bits: 6" in second.json()["tool_result"]
+
+
+def test_cache_does_not_choose_between_conflicting_parameters(chat_client):
+    client, fake = chat_client
+    payload = user_variant_request(
+        _LAYOUT_STEM, "块大小可能是 128 B 或 256 B，先用哪一个？",
+    )
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 200
+    assert response.json()["tool_result"] == ""
+    assert "缺少：块大小" in response.json()["reply"]
+    assert fake.completed_turns == []
+    payload["session_messages"].append({"role": "user", "content": "确定用 256 B。"})
+    resolved = client.post("/api/chat", json=payload)
+    assert resolved.status_code == 200
+    assert "group_bits: 5" in resolved.json()["tool_result"]
+
+
+def test_new_cache_problem_does_not_borrow_old_parameters(chat_client):
+    client, fake = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        _LAYOUT_STEM, "已知 Cache 容量为 16 KB，采用 2 路组相联，求组索引位数。",
+    ))
+    assert response.status_code == 200
+    assert response.json()["tool_result"] == ""
+    assert "缺少：块大小" in response.json()["reply"]
+    assert fake.completed_turns == []
+
+
+@pytest.mark.parametrize("new_topic", [
+    "换道题吧，进程和线程怎么区分？",
+    "能详细解释一下 TLB 吗？",
+    "TCP 为什么要三次握手？",
+    "已知页大小为 4 KB，虚拟地址 32 位，求页内偏移位数。",
+])
+def test_cache_topic_switch_stays_switched_after_an_elliptical_question(chat_client, new_topic):
+    client, fake = chat_client
+    payload = user_variant_request(_LAYOUT_STEM, new_topic, "那为什么要这样做？")
+    payload["session_messages"].insert(1, {"role": "assistant", "content": "上道题的组索引是 7 位。"})
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 200
+    assert response.json()["tool_result"] == ""
+    assert response.json()["citations"] == []
+    assert fake.messages == payload["session_messages"][2:]
+
+
+def test_older_cache_changes_are_available_to_the_guided_model(chat_client):
+    client, fake = chat_client
+    payload = user_variant_request(
+        _LAYOUT_STEM, "块大小改为 128 B。", *["这个步骤我还是没弄明白。"] * 12,
+        mode="guided",
+    )
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 200
+    assert any("128 B" in message["content"] for message in fake.messages)
+    assert "group_bits: 6" not in fake.system
+    assert response.json()["tool_result"] == ""
+
+
+def test_long_concept_follow_up_keeps_the_new_topic_in_model_history(chat_client):
+    client, fake = chat_client
+    new_topic = "进程和线程有什么区别？"
+    payload = user_variant_request(
+        _LAYOUT_STEM, new_topic, *["请把刚才那一步再说一遍。"] * 12,
+    )
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 200
+    assert response.json()["tool_result"] == ""
+    assert fake.messages[0]["content"] == new_topic
+    assert all(message["content"] != _LAYOUT_STEM for message in fake.messages)
+
+
+def test_cache_unknown_value_change_does_not_return_the_old_calculation(chat_client):
+    client, fake = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        _LAYOUT_STEM, "如果 Cache 容量增加，其余条件不变，还是这么算吗？",
+    ))
+    assert response.status_code == 200
+    assert "缺少：Cache 容量" in response.json()["reply"]
+    assert response.json()["tool_result"] == ""
+    assert fake.completed_turns == []
+
+
+def test_user_variant_asks_for_address_width_if_tag_is_requested(chat_client):
+    client, fake = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        "Cache容量32 KB，块大小64 B，4路组相联，求标记位数。",
+    ))
+    assert response.status_code == 200
+    assert "主存地址位宽" in response.json()["reply"]
+    assert response.json()["tool_result"] == ""
+    assert fake.completed_turns == []
+
+
+def test_user_variant_treats_explicit_miss_penalty_as_additional_time(chat_client):
+    client, _ = chat_client
+    response = client.post("/api/chat", json=user_variant_request(
+        "Cache 命中率 90%，Cache 访问时间 10 ns，未命中代价 100 ns，求平均访问时间。",
+    ))
+    assert response.status_code == 200
+    assert "average_access_time_ns: 20;" in response.json()["tool_result"]
+
+
 def test_chat_response_matches_frozen_contract(
     chat_client: tuple[TestClient, FakeLLM],
 ) -> None:

@@ -21,22 +21,28 @@ from app.schemas.question import Question
 ToolStatus = Literal["ok", "insufficient", "not_applicable"]
 
 _SIZE_PATTERN = r"(\d+(?:\.\d+)?)\s*(B|KB|MB|GB)"
+_CAPACITY_LABEL = r"Cache\s*(?:的\s*)?(?:数据区)?\s*容量"
+_BLOCK_SIZE_LABEL = r"(?:Cache\s*(?:的\s*)?|主存)?块大小"
 _CACHE_CAPACITY = re.compile(
-    r"Cache(?:\s*(?:的)?\s*(?:数据区)?)?\s*容量\s*(?:为|是|=|＝)?\s*"
-    + _SIZE_PATTERN,
-    flags=re.IGNORECASE,
+    rf"{_CAPACITY_LABEL}\s*(?:为|是|=|＝)?\s*" + _SIZE_PATTERN, flags=re.IGNORECASE,
 )
 _BLOCK_SIZE = re.compile(
-    r"(?:主存)?块大小\s*(?:为|是|=|＝)?\s*" + _SIZE_PATTERN,
-    flags=re.IGNORECASE,
+    rf"{_BLOCK_SIZE_LABEL}\s*(?:改为|为|是|=|＝)?\s*" + _SIZE_PATTERN, flags=re.IGNORECASE,
 )
 _MAIN_MEMORY_CAPACITY = re.compile(
     r"主存(?:容量)?\s*(?:为|是|=|＝)?\s*" + _SIZE_PATTERN,
     flags=re.IGNORECASE,
 )
-_ASSOCIATIVITY = re.compile(r"(一|二|两|四|八|\d+)\s*路组相联")
+_WAYS_VALUE = r"(一|二|两|四|八|[+−-]?\d+)"
+_ASSOCIATIVITY = re.compile(rf"(?<![\d.]){_WAYS_VALUE}\s*路组相联")
+_WAYS_UPDATE = re.compile(
+    r"(?:Cache\s*(?:的\s*)?)?"
+    r"(?:(?:采用|使用|按|为|(?:组相联|相联)?路数\s*(?:为|是|=|＝)?)\s*)?"
+    rf"{_WAYS_VALUE}\s*路(?:组相联|相联)?",
+    flags=re.IGNORECASE,
+)
 _ADDRESS_BITS = re.compile(
-    r"(?:主存)?地址\s*(?:为|是|=|＝)?\s*(\d+)\s*位",
+    r"(?:主存)?地址(?:位宽|位数)?\s*(?:为|是|=|＝)?\s*(\d+)\s*位",
     flags=re.IGNORECASE,
 )
 _HIT_RATE = re.compile(
@@ -59,6 +65,50 @@ _MAIN_MEMORY_TIME = re.compile(
 _ACCESS_SEQUENCE = re.compile(
     r"依次访问\s*主存地址\s*([0-9][0-9\s、,，]*)"
 )
+
+_LAYOUT_PARAMETERS = (
+    _CACHE_CAPACITY, _BLOCK_SIZE, _ASSOCIATIVITY, _ADDRESS_BITS, _MAIN_MEMORY_CAPACITY,
+)
+_ACCESS_TIME_PARAMETERS = (_HIT_RATE, _CACHE_TIME, _MAIN_MEMORY_TIME)
+_ACCESS_TIME_TERMS = ("命中率", "平均访问时间", "缺失代价", "未命中代价")
+
+_CHANGE_VALUE = re.compile(
+    r"改[为成到用]|换[为成到用]|变[为成]|设[为成]|调(?:整)?[为到]|"
+    r"(?:提高|降低|升|降)到|用(?=\s*\d)"
+)
+_CONDITIONAL_START = re.compile(r"^(?:那\s*)?(?:如果|假如|假设|若|其[他余]条件不变)")
+_NEW_PROBLEM_START = re.compile(r"^(?:已知|某|给定|设有|题[干目]\s*[:：])")
+_COMPUTE_REQUEST = re.compile(r"(?:^|[，,。；;\s])(?:试|请)?(?:求|计算|判断)")
+_CONDITION_START = re.compile(
+    r"^(?:\s*(?:其[他余]条件不变|补充(?:条件)?[:：]?|(?:我(?:们)?\s*)?(?:把|将)|"
+    r"确定用|改用|按|那(?:么)?|就|如果|假如|假设|若|现在))+"
+)
+_STATEMENT_END = re.compile(r"\s*(?:的?话)?[呢吗么吧]?\s*")
+_CONDITION_DELIMITER = re.compile(r"[，,。；;！？!?\n]|、(?=\s*[^+\-−\d\s])|并且")
+_TENTATIVE_VALUE = re.compile(r"可能\s*(?:是|为)?")
+_ALTERNATIVE_VALUE = re.compile(r"\s*(?:或者?|还是(?!不变)|、(?=\s*\d))")
+_LAYOUT_CHANGE = re.compile(
+    r"(?:(?:Cache\s*)?(?:采用|使用|为)\s*)?(全相联(?:映射)?|直接映射)",
+    flags=re.IGNORECASE,
+)
+_LAYOUT_TERM = re.compile(rf"(?:{_WAYS_VALUE}\s*路)?组相联(?:映射)?|直接映射|全相联(?:映射)?")
+_PARAMETER_LABELS = {
+    _CACHE_CAPACITY: _CAPACITY_LABEL,
+    _BLOCK_SIZE: _BLOCK_SIZE_LABEL,
+    _ASSOCIATIVITY: r"(?:组相联|相联)?路数",
+    _ADDRESS_BITS: r"(?:主存)?地址(?:位宽|位数)?",
+    _MAIN_MEMORY_CAPACITY: r"主存容量",
+    _HIT_RATE: r"(?:Cache\s*(?:的\s*)?)?命中率",
+    _CACHE_TIME: r"Cache\s*(?:的\s*)?访问时间",
+    _MAIN_MEMORY_TIME: r"主存访问时间|(?:缺失|未命中)代价",
+}
+_RELATIVE_CHANGES = {
+    pattern: re.compile(
+        rf"(?:{label})\s*(?:{_CHANGE_VALUE.pattern}|翻倍|加倍|减半|增[加大]|减[小少]|不确定|可能)",
+        flags=re.IGNORECASE,
+    )
+    for pattern, label in _PARAMETER_LABELS.items()
+}
 
 _ASSOCIATIVITY_VALUES = {
     "一": 1,
@@ -145,7 +195,7 @@ def _format_number(value: Decimal) -> str:
 def _resolve_address_bits(question: Question) -> int | None:
     address_match = _ADDRESS_BITS.search(question.stem)
     if address_match:
-        return int(address_match.group(1))
+        return int(address_match.group(1)) or None
     if "按字节编址" not in question.stem:
         return None
     memory_match = _MAIN_MEMORY_CAPACITY.search(question.stem)
@@ -155,6 +205,107 @@ def _resolve_address_bits(question: Question) -> int | None:
     if memory_bytes is None:
         return None
     return _power_of_two_bits(memory_bytes)
+
+
+def _cache_parameters(stem: str) -> tuple[re.Pattern[str], ...]:
+    if _LAYOUT_TERM.search(stem):
+        return _LAYOUT_PARAMETERS
+    if any(term in stem for term in _ACCESS_TIME_TERMS):
+        return _ACCESS_TIME_PARAMETERS
+    return ()
+
+
+def starts_independent_problem(message: str) -> bool:
+    """识别带已知条件和新求解目标的单独题干。"""
+    return bool(_NEW_PROBLEM_START.match(message) and _COMPUTE_REQUEST.search(message))
+
+
+def starts_cache_problem(message: str, *, continuing: bool) -> bool:
+    """另起一道 Cache 题需要自己的题型和条件。"""
+    if not re.search(r"\bcache\b", message, re.IGNORECASE | re.ASCII):
+        return False
+    count = sum(pattern.search(message) is not None for pattern in _cache_parameters(message))
+    if not count:
+        return False
+    if not continuing or starts_independent_problem(message):
+        return True
+    return bool(
+        count >= 2
+        and _COMPUTE_REQUEST.search(message)
+        and not _CONDITIONAL_START.match(message)
+        and not _CHANGE_VALUE.search(message)
+    )
+
+
+def update_cache_conditions(stem: str, message: str) -> str | None:
+    """从用户明确给出的条件更新原题，后面的求解请求不影响参数提取。"""
+    parameters = _cache_parameters(stem)
+    revised_stem = stem
+    updates: dict[re.Pattern[str], str | None] = {}
+    for clause in _CONDITION_DELIMITER.split(message):
+        statement = _CONDITION_START.sub("", clause.strip()).strip().rstrip(".")
+        # 已经限定了 Cache 题时，单独的“容量”指 Cache 容量。
+        if re.match(r"^(?:数据区)?容量", statement):
+            statement = "Cache " + statement
+        statement = re.sub(rf"从.+?(?={_CHANGE_VALUE.pattern})", "", statement)
+        change = _CHANGE_VALUE.search(statement)
+        tentative = _TENTATIVE_VALUE.search(statement)
+        normalized = _TENTATIVE_VALUE.sub("为", _CHANGE_VALUE.sub("为", statement))
+        conditional = _CONDITIONAL_START.match(clause.strip()) is not None
+        mapping = _LAYOUT_CHANGE.match(normalized)
+        if mapping and parameters == _LAYOUT_PARAMETERS and (
+            conditional or _STATEMENT_END.fullmatch(normalized[mapping.end():])
+        ):
+            revised_stem = _LAYOUT_TERM.sub(mapping.group(1), revised_stem, count=1)
+        for pattern in parameters:
+            matcher = _WAYS_UPDATE if pattern is _ASSOCIATIVITY else pattern
+            match = matcher.match(normalized)
+            if match is None:
+                if _RELATIVE_CHANGES[pattern].match(statement):
+                    updates[pattern] = None
+                    break
+                continue
+            rest = normalized[match.end():]
+            uncertain = bool(tentative or _ALTERNATIVE_VALUE.match(rest))
+            # 赋值明确时，后接的求解问题不改变已给定的值。
+            explicit = conditional or (change is not None and change.start() < match.end())
+            if re.match(r"[A-Za-z0-9/]", rest):
+                # 例如 B/s 不是块大小，不能接受数值匹配到的单位前缀。
+                if explicit:
+                    updates[pattern] = None
+                break
+            if not uncertain and not explicit and not _STATEMENT_END.fullmatch(rest):
+                continue
+            condition = (
+                f"{match.group(1)}路组相联"
+                if pattern is _ASSOCIATIVITY
+                else match.group(0)
+            )
+            previous = updates.get(pattern, condition)
+            updates[pattern] = None if uncertain or previous != condition else condition
+            break
+
+    if not updates and parameters == _LAYOUT_PARAMETERS:
+        # 接受对追问“缺多少字节”的简短回答，只在尺寸参数唯一缺失时绑定。
+        missing = [pattern for pattern in (_CACHE_CAPACITY, _BLOCK_SIZE) if not pattern.search(stem)]
+        supplied = _CONDITION_START.sub("", message.strip()).rstrip("。.!！?？吗呢吧").strip()
+        if len(missing) == 1 and re.fullmatch(_SIZE_PATTERN, supplied, flags=re.IGNORECASE):
+            pattern = missing[0]
+            label = "Cache 容量" if pattern is _CACHE_CAPACITY else "块大小"
+            updates[pattern] = f"{label} {supplied}"
+
+    # 路数和命中率的标签也用于识别题型，清掉数值时保留标签。
+    problem_labels = {_ASSOCIATIVITY: "组相联", _HIT_RATE: "命中率"}
+    for pattern, condition in updates.items():
+        # 路数赋值同时指定了组相联映射，应替换之前的映射方式。
+        target = _LAYOUT_TERM if pattern is _ASSOCIATIVITY else pattern
+        if condition is None:
+            revised_stem = target.sub(problem_labels.get(pattern, ""), revised_stem)
+        else:
+            revised_stem, count = target.subn(lambda _: condition, revised_stem, count=1)
+            if not count:
+                revised_stem += f"\n{condition}"
+    return revised_stem if revised_stem != stem else None
 
 
 def run_calculation_tool(question: Question | None) -> CalculationOutcome:
@@ -171,10 +322,7 @@ def run_calculation_tool(question: Question | None) -> CalculationOutcome:
     if "组相联" in question.stem:
         return _set_associative(question)
 
-    if any(
-        keyword in question.stem
-        for keyword in ("命中率", "平均访问时间", "缺失代价", "未命中代价")
-    ):
+    if any(keyword in question.stem for keyword in _ACCESS_TIME_TERMS):
         return _average_access_time(question)
 
     return _not_applicable()
@@ -227,8 +375,8 @@ def _average_access_time(question: Question) -> CalculationOutcome:
             parsed=parsed,
         )
 
-    cache_unit = "ns" if cache_match.group(2) == "ns" else "cycles"
-    memory_unit = "ns" if memory_match.group(2) == "ns" else "cycles"
+    cache_unit = "ns" if cache_match.group(2).lower() == "ns" else "cycles"
+    memory_unit = "ns" if memory_match.group(2).lower() == "ns" else "cycles"
     if cache_unit != memory_unit:
         return _insufficient(
             tool_name="cache_average_access_time",
@@ -240,14 +388,15 @@ def _average_access_time(question: Question) -> CalculationOutcome:
     miss_rate = Decimal(1) - hit_rate
     serial_average = hit_time + miss_rate * miss_penalty
     concurrent_average = hit_rate * hit_time + miss_rate * miss_penalty
-    uses_serial_model = any(
-        phrase in question.stem
+    explicit_miss_penalty = memory_match.group(0).startswith(("缺失代价", "未命中代价"))
+    uses_serial_model = explicit_miss_penalty or any(
+        phrase in question.stem.casefold()
         for phrase in (
             "调入再访问",
             "串行访问",
-            "先查 Cache",
-            "先访问 Cache",
-            "先访问Cache",
+            "先查 cache",
+            "先访问 cache",
+            "先访问cache",
         )
     )
     average = serial_average if uses_serial_model else concurrent_average
@@ -370,6 +519,8 @@ def _set_associative(question: Question) -> CalculationOutcome:
         )
         if match is None
     ]
+    if resolved_address_bits is None and re.search(r"标记|\btag\b", question.stem, re.IGNORECASE):
+        missing.append("主存地址位宽")
     parsed: dict[str, str | int | float] = {}
     if capacity_match:
         parsed["cache_capacity"] = " ".join(capacity_match.groups())
@@ -389,10 +540,17 @@ def _set_associative(question: Question) -> CalculationOutcome:
     block_size = _bytes(block_match.group(1), block_match.group(2))
     associativity_raw = associativity_match.group(1)
     associativity = (
-        int(associativity_raw)
-        if associativity_raw.isdigit()
-        else _ASSOCIATIVITY_VALUES[associativity_raw]
+        _ASSOCIATIVITY_VALUES[associativity_raw]
+        if associativity_raw in _ASSOCIATIVITY_VALUES
+        else int(associativity_raw.replace("−", "-"))
     )
+    if associativity <= 0:
+        return _insufficient(
+            tool_name="cache_set_associative",
+            reason="相联路数必须是正整数",
+            missing=["有效的相联路数"],
+            parsed=parsed,
+        )
     if capacity is None or block_size is None:
         return _insufficient(
             tool_name="cache_set_associative",

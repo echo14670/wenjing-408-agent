@@ -14,7 +14,13 @@ from openai import AsyncOpenAI
 from app.core.config import Settings
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.question import Question
-from app.services.agent_tools import CalculationOutcome, run_calculation_tool
+from app.services.agent_tools import (
+    CalculationOutcome,
+    run_calculation_tool,
+    starts_cache_problem,
+    starts_independent_problem,
+    update_cache_conditions,
+)
 from app.services.question_store import QuestionStore
 
 
@@ -94,6 +100,19 @@ class OpenAICompatibleClient:
         self._reasoning_effort = reasoning_effort
         self._use_direct_transport = use_direct_transport
 
+    @classmethod
+    def from_settings(cls, settings: Settings, *, api_key: str) -> OpenAICompatibleClient:
+        return cls(
+            api_key=api_key,
+            base_url=settings.llm_base_url,
+            model=settings.llm_model,
+            temperature=settings.llm_temperature,
+            max_tokens=settings.llm_max_tokens,
+            timeout_seconds=settings.llm_timeout_seconds,
+            thinking_mode=settings.llm_thinking_mode,
+            reasoning_effort=settings.llm_reasoning_effort,
+        )
+
     def _connection(self) -> AsyncOpenAI:
         return openai_connection(
             api_key=self._api_key, base_url=self._base_url, timeout=self._timeout_seconds,
@@ -159,6 +178,7 @@ class OpenAICompatibleClient:
 class AgentContext:
     question: Question | None
     user_question: Question | None
+    topic_start: int
     calculation: CalculationOutcome
     citations: list[str]
     reveal_answer: bool
@@ -188,6 +208,43 @@ _GUIDED_REWRITE = (
     "\n\n上一份提示触及最终答案。重写时先核对学生最近给出的中间结果，"
     "接着问一个具体的下一步。已经完成的步骤不用重做，避开最终选项和整题结果。"
 )
+
+
+_QUESTION_SWITCH = re.compile(
+    r"(?:^|[。！？!?；;，,\n])\s*(?:(?:我们|我想|现在|接下来)\s*)?"
+    r"(?:换(?:一)?(?:个|道)?(?:题(?:目)?|问题)|另(?:外)?问|新问题|另一个问题)"
+)
+_CONCEPT_QUESTION = re.compile(
+    r"(?:请问\s*)?(?:"
+    r"(?:什么是|什么叫|如何区分)\s*([^，,。？！?!]+)"
+    r"|([^，,。？！?!]+?)\s*(?:是什么意思|是什么|有(?:什么|何)(?:区别|用)|"
+    r"怎么区分|怎么工作的|如何工作|为什么[^，,。？！?!]+)"
+    r"|(?:请)?(?:能不能|能否|能|可以)?(?:再)?(?:详细|具体)?"
+    r"(?:介绍|解释|讲解)(?:一下\s*|\s+|(?=[A-Za-z]))([^，,。？！?!]+))"
+)
+_CONTEXT_REFERENCE = re.compile(
+    r"^(?:我|你)|(?:这|那)(?:里|道?题|一?步|个)|刚才|原题|上面|下一步|上一步"
+)
+_CALCULATION_REFERENCE = re.compile(
+    r"组索引|组号|块内偏移|标记位|分组|组数|行数|路数|块大小|容量|命中率|平均访存"
+)
+_GENERIC_SUBJECTS = {"那", "那么", "公式", "结果", "答案", "算式", "规则", "步骤", "过程", "做法", "解法"}
+
+
+def _is_standalone_concept_question(content: str, *, continuing: bool) -> bool:
+    statement = content.rstrip("。？！?!").rstrip("吗呢么吧").strip()
+    match = _CONCEPT_QUESTION.fullmatch(statement) if len(statement) <= 160 else None
+    if match is None or _CONTEXT_REFERENCE.search(statement):
+        return False
+    subject = next(group.strip() for group in match.groups() if group)
+    if subject in _GENERIC_SUBJECTS:
+        return False
+    if continuing and (
+        _CALCULATION_REFERENCE.search(subject)
+        or (subject.casefold() in {"cache", "缓存"} and _CALCULATION_REFERENCE.search(statement))
+    ):
+        return False
+    return True
 
 
 def _traversal_reply_leaks_answer(reply: str, result: str) -> bool:
@@ -279,7 +336,7 @@ class AgentService:
 
         client = llm_client if llm_client is not None else self._build_client(user_api_key)
         system = self._build_system_prompt(payload, context)
-        messages = self._build_messages(payload)
+        messages = self._build_messages(payload, context)
         if stream and context.reveal_answer:
             parts: list[str] = []
             async with aclosing(client.stream(system=system, messages=messages)) as deltas:
@@ -323,10 +380,8 @@ class AgentService:
             if payload.question_id
             else None
         )
-        user_question = (
-            None
-            if bank_question is not None
-            else self._user_calculation_question(payload)
+        user_question, topic_start = (
+            (None, 0) if bank_question is not None else self._resolve_user_question(payload)
         )
         reveal_answer = self._is_answer_revealed(payload)
         calculation = (
@@ -359,6 +414,7 @@ class AgentService:
         return AgentContext(
             question=bank_question,
             user_question=user_question,
+            topic_start=topic_start,
             calculation=calculation,
             citations=citations,
             reveal_answer=reveal_answer,
@@ -366,36 +422,41 @@ class AgentService:
         )
 
     @staticmethod
-    def _user_calculation_question(payload: ChatRequest) -> Question | None:
-        """把题库外的用户题干与题库原题分离，仅用于参数化确定性计算。"""
-        calculation_terms = (
-            "容量",
-            "块大小",
-            "命中率",
-            "平均访问",
-            "平均访存",
-            "组相联",
-            "直接映射",
-        )
-        candidates = [
-            item.content.strip()
-            for item in payload.session_messages
-            if item.role == "user"
-            and "Cache" in item.content
-            and any(term in item.content for term in calculation_terms)
-            and re.search(r"\d", item.content)
-        ]
-        if not candidates:
-            return None
-        return Question(
+    def _resolve_user_question(payload: ChatRequest) -> tuple[Question | None, int]:
+        """按时间顺序追踪题库外当前话题和可以核验的题干。"""
+        stem = None
+        topic_start = 0
+        for index, item in enumerate(payload.session_messages):
+            if item.role != "user":
+                continue
+            content = item.content.strip()
+            switch = _QUESTION_SWITCH.search(content)
+            if switch:
+                topic_start, stem = index, None
+                content = content[switch.end():].lstrip("，,。:：？?！! ")
+            if _is_standalone_concept_question(content, continuing=stem is not None):
+                topic_start, stem = index, None
+            elif starts_cache_problem(content, continuing=stem is not None):
+                topic_start, stem = index, content
+            elif starts_independent_problem(content):
+                topic_start, stem = index, None
+            elif stem is not None:
+                revised = update_cache_conditions(stem, content)
+                if revised is not None:
+                    stem = revised
+        if stem is None:
+            return None, topic_start
+        question = Question(
             question_id="USER_INPUT",
             subject="计算机组成原理",
             chapter="",
             question_type="calculation",
-            stem=candidates[-1],
+            stem=stem,
+            tags=["Cache"],
             review_state="pending",
             source_ref="用户原题（未在题库中核验）",
         )
+        return question, topic_start
 
     @staticmethod
     def _is_answer_revealed(payload: ChatRequest) -> bool:
@@ -418,16 +479,7 @@ class AgentService:
         return self._client_factory(api_key)
 
     def _make_default_client(self, api_key: str) -> LLMClient:
-        return OpenAICompatibleClient(
-            api_key=api_key,
-            base_url=self._settings.llm_base_url,
-            model=self._settings.llm_model,
-            temperature=self._settings.llm_temperature,
-            max_tokens=self._settings.llm_max_tokens,
-            timeout_seconds=self._settings.llm_timeout_seconds,
-            thinking_mode=self._settings.llm_thinking_mode,
-            reasoning_effort=self._settings.llm_reasoning_effort,
-        )
+        return OpenAICompatibleClient.from_settings(self._settings, api_key=api_key)
 
     @staticmethod
     def _missing_context_reply(payload: ChatRequest) -> str:
@@ -461,8 +513,8 @@ class AgentService:
                 question_block = (
                     "本题未命中题库。以下内容来自用户原题，不是已核验题库原题，"
                     "不得把相似候选或题库题号当作它的出处。\n"
-                    f"用户原题：{context.user_question.stem}\n"
-                    "请依据用户题干参数推导；缺失条件时先追问。"
+                    "用户只追问某一步时，继续解释该步。若用户改动参数，采用最近确认的值，"
+                    "其余条件沿用当前题干；缺失条件时先追问。"
                 )
             else:
                 question_block = (
@@ -562,11 +614,21 @@ class AgentService:
 """
 
     @staticmethod
-    def _build_messages(payload: ChatRequest) -> list[dict[str, str]]:
-        return [
-            {"role": message.role, "content": message.content}
-            for message in payload.session_messages[-12:]
-        ]
+    def _build_messages(
+        payload: ChatRequest, context: AgentContext,
+    ) -> list[dict[str, str]]:
+        active_messages = payload.session_messages[context.topic_start:]
+        recent = active_messages[-12:]
+        messages = [{"role": message.role, "content": message.content} for message in recent]
+        if len(active_messages) > len(recent):
+            opening = active_messages[0]
+            # 补上被截断的当前题干。已更新的条件仍作为用户消息，未加入工具计算结果。
+            messages[0] = (
+                {"role": "user", "content": f"当前题干和已补充的条件：\n{context.user_question.stem}"}
+                if context.user_question is not None
+                else {"role": opening.role, "content": opening.content}
+            )
+        return messages
 
     @staticmethod
     def _guided_reply_leaks_answer(context: AgentContext, reply: str) -> bool:

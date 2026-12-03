@@ -18,6 +18,10 @@
 
 ## 2. 模型与采样参数
 
+11 月 30 日的原始跑次中，问径路径传入了 `thinking=enabled` 和 `reasoning_effort=low`，直调路径使用服务商默认思考配置。B04 的输入也有差异。下文的原始回复和耗时保留这一次观察。
+
+12 月 2 日，王圣杰在 `25a7eea` 上用 `glm-5.3-flash` 跑完 5 组同配置、同输入对照。后端 192 项测试通过。引导场景中直调泄露最终答案 1 次，经问径泄露 0 次。后续针对自然追问、换题和带 Cache 前缀改参的修复，使用接口回归用例验证。 [复测记录](https://github.com/echo14670/wenjing-408-agent/pull/55#issuecomment-7339284483)
+
 ```dotenv
 LLM_MODEL=glm-5.3-flash
 LLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4/
@@ -32,7 +36,7 @@ API Key 只保存在本地 `backend/.env`，没有进入代码、JSON 证据或 
 
 ## 3. 双路对照方法
 
-每个案例使用相同模型、温度、最大 token、超时和用户输入：
+修订后的脚本让两条路径共用客户端配置和用户对话。问径路径另外接收题号、答疑模式和资料等产品上下文。
 
 - 原始回答：直接调用智谱 OpenAI 兼容接口，仅使用通用答疑系统提示。
 - 问径回答：调用本项目 FastAPI `/api/chat`，经过题库、来源、工具和引导门禁。
@@ -86,7 +90,7 @@ group_bits: 6; associativity: 4; block_offset_bits: 7; tag_bits: 19
 
 ```powershell
 cd backend
-python tools/agent_beta_compare.py > ../docs/alpha/evidence/beta-agent-glm-5.3-flash-head-to-head.json
+python tools/agent_beta_compare.py > beta-agent-comparison.json
 ```
 
 ## 8. 线上边界

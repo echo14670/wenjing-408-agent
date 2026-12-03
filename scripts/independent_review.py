@@ -1,7 +1,6 @@
-"""龚巍斌的 26 题独立复算。仅读题库，不调用 Agent 或题库生成工具。
+"""Beta 题库 30 题复算。使用冻结题库和独立推导，仅读取产品数据。
 
-此脚本核对冻结快照；题库变化时必须重新阅读题目，不能沿用旧审核结论。
-已知内容问题使默认退出码为 1；--allow-known-issues 仅用于阶段留档。
+快照变化后需重新核对题意及答案，再更新复算；逐题审阅范围见独立复核报告。
 """
 from __future__ import annotations
 
@@ -12,17 +11,18 @@ import ipaddress
 import itertools
 import json
 import math
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BANK_SHA256 = "56dea5485d5e0c7c74c62c64b1a2687a3a52d38700737ddfb6410fe7a52b958f"
+BANK_SHA256 = "51b709f2a07c61770ee7f6469cdefd1f671cc964ff905a82671804664105c107"
 IDS = ["COP005", "COP006", "COP007", "OS008", "OS009", "OS010", "OS021",
        "NET006", "NET007", "NET008", "NET020", "DS001", "DS010", "DS016", "COP020", "OS011",
-       "DS002", "DS004", "DS006", "COP001", "COP003", "COP009", "OS004", "OS006", "NET002", "NET011"]
+       "DS002", "DS004", "DS006", "COP001", "COP003", "COP009", "OS004", "OS006", "NET002", "NET011",
+       "DS021", "COP021", "OS022", "NET021"]
 
 
-def pages(policy: str) -> dict:
-    sequence = [1, 3, 2, 4, 1, 3, 5, 1, 3, 2, 4, 5]
+def pages(policy: str, sequence: list[int], frames: int) -> dict:
     resident, entered, last_used, trace = [], {}, {}, []
     faults = 0
     for index, page in enumerate(sequence):
@@ -30,7 +30,7 @@ def pages(policy: str) -> dict:
         evicted = None
         if fault:
             faults += 1
-            if len(resident) == 3:
+            if len(resident) == frames:
                 if policy == "FIFO":
                     evicted = min(resident, key=entered.get)
                 elif policy == "LRU":
@@ -80,7 +80,7 @@ def crc_remainder(value: int, polynomial: int) -> int:
     return value
 
 
-def calculate() -> dict:
+def calculate(indexed: dict) -> dict:
     out = {}
     def add(qid, answer, working, metrics=None, status="pass"):
         out[qid] = {"independent_answer": answer, "working": working,
@@ -99,9 +99,16 @@ def calculate() -> dict:
     assert all(order[0] == "P0" for order in safety["safe_sequences"])
     add("OS008", "A", "逐项计算Need，再枚举24个进程序列；首个可满足者只能是P0，A序列安全。", safety)
     for qid, policy, expected, answer in [("OS009", "FIFO", 9, "A"), ("OS010", "LRU", 10, "B"), ("OS021", "OPT", 7, "A")]:
-        result = pages(policy)
+        stem = indexed[qid]["stem"]
+        frame_match = re.search(r"有 (\d+) 个物理页框", stem)
+        sequence_match = re.search(r"顺序访问页面 ([0-9, ]+)。", stem)
+        assert frame_match and sequence_match, f"{qid} 页面置换题干无法提取"
+        sequence = [int(value) for value in sequence_match[1].split(",")]
+        result = pages(policy, sequence, int(frame_match[1]))
         assert result["faults"] == expected
-        add(qid, answer, f"独立模拟12次访问，{policy} 缺页{expected}次；轨迹见metrics。", result)
+        option = indexed[qid]["options"][ord(answer) - ord("A")]
+        assert int(option.split(".", 1)[1]) == result["faults"]
+        add(qid, answer, f"模拟题干 {len(sequence)} 次访问，{policy} 缺页 {expected} 次。", result)
     remainder = crc_remainder(int("10110", 2) << 4, int("10011", 2))
     assert remainder == 15 and crc_remainder((int("10110", 2) << 4) | remainder, int("10011", 2)) == 0
     add("NET006", "B", "补4零后做多项式异或长除法，余数1111；拼接发送帧后余数为0。", {"crc": f"{remainder:04b}"})
@@ -123,7 +130,7 @@ def calculate() -> dict:
             loops += 1
         assert loops == math.floor(math.log2(n)) + 1
         counts[n] = loops
-    add("DS001", "A", "复杂度正确；循环体实际执行floor(log2 n)+1次，原解析少了1（如n=1执行1次）。", counts, "explanation_revision")
+    add("DS001", "A", "循环执行 floor(log2 n)+1 次，最紧上界为 O(log₂ n)。", counts)
     weights, merged = [2, 3, 5, 7], []
     heapq.heapify(weights)
     while len(weights) > 1:
@@ -142,8 +149,9 @@ def calculate() -> dict:
         probes.append(checked)
     asl = sum(probes) / len(probes)
     assert probes == [1, 1, 2, 3, 3] and asl == 2
-    add("DS016", None, "正确ASL=2.0，无正确选项；79从地址2探测2、3、4共3次，原解析误计4次。",
-        {"slots": slots, "successful_probes": probes, "ASL": asl}, "answer_error")
+    assert float(indexed["DS016"]["options"][0].split(".", 1)[1]) == asl
+    add("DS016", "A", "79 依次探测 2、3、4，共 3 次；平均探测次数为 2.0。",
+        {"slots": slots, "successful_probes": probes, "ASL": asl})
     blocks = [address // 32 for address in [0, 32, 0, 64, 32, 0]]
     resident, hits = {}, 0
     for block in blocks:
@@ -162,8 +170,8 @@ def calculate() -> dict:
     add("OS011", "A", "按4096做整除与取模，页号5、页内偏移0xF40。", {"page": page, "offset": hex(offset)})
     moves = list(range(8, -1, -1))
     assert sum(moves) / len(moves) == 8 / 2
-    add("DS002", "A", "对n+1个位置平均：(n+...+0)/(n+1)=n/2；原解析(1/n+1)应写1/(n+1)。",
-        {"n": 8, "moves": moves, "average": sum(moves) / len(moves)}, "explanation_revision")
+    add("DS002", "A", "对含表尾追加的 n+1 个插入位置求平均，结果为 n/2。",
+        {"n": 8, "moves": moves, "average": sum(moves) / len(moves)})
     orders = [[3, 2, 1, 4, 5], [5, 4, 3, 2, 1], [4, 3, 5, 1, 2], [2, 3, 5, 4, 1]]
     possible = [stack_possible(order) for order in orders]
     assert possible == [True, True, False, True]
@@ -177,8 +185,11 @@ def calculate() -> dict:
     add("DS006", "A", "按题目1起始、next[1]=0的经典未优化next定义，逐前缀枚举真前后缀。", {"next": nxt})
     add("COP001", "A", "8位补码最小-2^7=-128、最大2^7-1=127。", {"range": [-128, 127]})
     add("COP003", "A", "10000010二进制为130，减去题面给定偏置127，实际指数3。", {"exponent": int("10000010", 2) - 127})
-    add("COP009", None, "16位无法容纳3个6位地址（仅地址就18位），原解析16-18=4错误；最多63还额外假设保留一个扩展码，题干未给出。",
-        {"instruction_bits": 16, "three_address_bits": 3 * 6, "remaining_opcode_bits": 16 - 18}, "invalid_question")
+    free_prefixes = (1 << (22 - 3 * 6)) - 15
+    two_address_limit = (free_prefixes << 6) - 1
+    assert int(indexed["COP009"]["options"][0].split(".", 1)[1]) == two_address_limit == 63
+    add("COP009", "A", "15 条三地址指令占用 15 个前缀。剩余一个前缀扩展为 64 个编码，至少留一个供一地址指令。",
+        {"free_three_address_prefixes": free_prefixes, "two_address_limit": two_address_limit})
     completion, elapsed = [], 0
     for duration in sorted([6, 2, 8, 3]):
         elapsed += duration
@@ -189,20 +200,32 @@ def calculate() -> dict:
     capacity = 3000 * math.log2(1 + 10 ** (30 / 10))
     add("NET002", "A", "30dB转线性信噪比1000，容量约29901.68bit/s，即约30kbps。", {"capacity_bps": capacity})
     add("NET011", "A", "按RFC9293普通三次握手，服务器响应客户SYN时发送SYN与ACK标志。", {"flags": ["SYN", "ACK"]})
-    assert set(out) == set(IDS) and len(out) == 26
+    leaves = sum(2 * index > 100 for index in range(1, 101))
+    address_bits = ((64 << 20) - 1).bit_length()
+    offset_bits = ((4 << 10) - 1).bit_length()
+    subnet = ipaddress.ip_interface("192.168.1.130/255.255.255.192").network
+    for qid, expected, working in (
+        ("DS021", leaves, "层序编号 51 到 100 均无左孩子，共 50 个叶结点。"),
+        ("COP021", address_bits, "64 MiB 有 2²⁶ 个字节地址，需要 26 位。"),
+        ("OS022", offset_bits, "4 KiB 页可容纳 2¹² 个字节，偏移字段需要 12 位。"),
+        ("NET021", subnet.num_addresses - 2, "前缀 /26，共 64 个地址，扣除网络号和广播地址后为 62 个。"),
+    ):
+        assert int(indexed[qid]["options"][0].split(".", 1)[1]) == expected
+        add(qid, "A", working, {"value": expected})
+    assert set(out) == set(IDS) and len(out) == len(IDS)
     return out
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'docs/alpha/evidence/independent-review-91987ff.json')
+    parser.add_argument('--output', type=Path, default=ROOT / 'docs/alpha/evidence/independent-review-beta-85.json')
     parser.add_argument('--allow-known-issues', action='store_true')
     args = parser.parse_args()
     path = ROOT / 'backend/data/questions.json'
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == BANK_SHA256, '题库快照已变化，需先重新复核再更新审核基线'
+    assert hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == BANK_SHA256, '题库快照已变化，需先重新复核再更新审核基线'
     bank = json.loads(path.read_text(encoding='utf-8'))
     indexed = {q['question_id']: q for q in bank['questions']}
-    work = calculate()
+    work = calculate(indexed)
     rows = []
     for qid in IDS:
         q, result = indexed[qid], work[qid]
@@ -215,15 +238,15 @@ def main() -> int:
             assert result['independent_answer'] == q['answer'], f'{qid}答案发生非预期变化'
         rows.append(result)
     summary = {key: sum(r['conclusion'] == key for r in rows) for key in ['pass', 'explanation_revision', 'answer_error', 'invalid_question']}
-    report = {'reviewer_role': '龚巍斌任务的独立复核，AI辅助推导及复算，未冒充本人线下手算',
-              'date': '2026-11-15', 'baseline': '91987ff55169208611f54bbc559c8dcf75be2cbc',
+    report = {'reviewer_role': 'Codex 协助独立复核，评审人签收以 GitHub 记录为准',
+              'date': '2026-12-03', 'reviewed_pr_head': 'b6f4846147224e536158a4a7aa6f35c354fbd207',
               'bank_version': bank['version'], 'bank_sha256': BANK_SHA256,
-              'scope': 26, 'summary': summary, 'cases': rows,
-              'limitations': ['教材具体页码和原创/授权声明未获原始证据确认', '本报告不自动更新题库核验状态',
-                              '综合题答案逐项见working与人工说明，不用整段字符串相等替代审阅']}
+              'scope': len(IDS), 'summary': summary, 'cases': rows,
+              'limitations': ['复算覆盖 30 道题，四科逐题审阅结果见独立复核报告',
+                              '题源核对限于列明出处，题库题目的授权有待原始凭证']}
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps({'scope': 26, 'summary': summary, 'output': str(args.output)}, ensure_ascii=False))
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+    print(json.dumps({'scope': len(IDS), 'summary': summary, 'output': str(args.output)}, ensure_ascii=False))
     return 0 if args.allow_known_issues else int(summary['answer_error'] + summary['invalid_question'] > 0)
 
 

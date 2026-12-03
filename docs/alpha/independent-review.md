@@ -6,6 +6,8 @@
 >
 > SHA-256：`56dea5485d5e0c7c74c62c64b1a2687a3a52d38700737ddfb6410fe7a52b958f`。
 
+> 本页保留 81 题快照的历史证据。Beta 的最新题库、独立复核结论和脚本基线见 [85 题独立复核](independent-review-beta-85.md)。
+
 ## 1. 结论与范围
 
 本轮按“原 11 道已核验题 + 其余 15 道”抽验 26 题，覆盖四科，并包含当前全部 16 道 `verified` 题。独立推导与复算结果：**22 道通过，2 道解析需修正，1 道答案/选项错误，1 道题干条件不自洽**。
@@ -26,7 +28,7 @@
 源码：[scripts/independent_review.py](../../scripts/independent_review.py)。逐题计算、轨迹、题库答案、原来源声明与题目哈希：[复算 JSON](evidence/independent-review-91987ff.json)。
 
 ```powershell
-# 在仓库根目录；仅需 Python 标准库
+# 切到本历史记录对应的旧审计版本后，从仓库根目录执行
 python scripts/independent_review.py
 # 当前应退出 1：确实存在 DS016、COP009 内容阻塞，不代表程序运行故障
 python scripts/independent_review.py --allow-known-issues
