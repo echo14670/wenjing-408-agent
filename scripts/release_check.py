@@ -152,11 +152,26 @@ class Checker:
             ("第N题前缀", f"第12题：{stem}", "original"),
             ("前置空行", f"\n\n{stem}", "original"),
         ]
+        if self.profile == "release":
+            cases.extend([
+                ("数字点号", f"12. {stem}", "original"),
+                ("括号题号", f"（12）{stem}", "original"),
+                ("中文题号", f"第十二题：{stem}", "original"),
+                ("单位空格", stem.replace("64 B", "64B"), "original"),
+                ("改块大小", stem.replace("64 B", "128 B"), "variant"),
+            ])
+
         for name, text, expect in cases:
             status, data = self.post_json("/api/search", {"raw_input": text, "input_type": "text"}, timeout=60)
             actual = data.get("match_type")
-            ok = status == 200 and actual == expect
-            self.record(f"题号变体·{name}", PASS if ok else FAIL, f"预期 {expect} 实际 {actual}")
+            question_data = data.get("question_data")
+            if expect == "variant":
+                ok = status == 200 and text != stem and actual in {"similar", "miss"} and question_data is None
+                expected = "similar/miss"
+            else:
+                ok = status == 200 and actual == "original" and (question_data or {}).get("question_id") == question_id
+                expected = "original"
+            self.record(f"题号变体·{name}", PASS if ok else FAIL, f"预期 {expected} 实际 {actual}")
 
     def check_stream_protocol(self) -> None:
         """检查 NDJSON 流式协议是否完整；同时记录事件到达的时间差。

@@ -52,6 +52,42 @@ def test_question_reference_inside_stem_is_preserved():
     assert text_utils.extract_numbers(stem) == {"12"}
 
 
+@pytest.mark.parametrize(
+    ("copied", "original"),
+    [
+        ("第十二题：缓存容量为 32 KiB。", "缓存容量为 32KiB。"),
+        ("12. 某 Cache 的容量为 32\tKB。", "某 Cache 的容量为 32KB。"),
+        ("（12）若有四路组\n相联，则求组索引？", "若有四路组相联，则求组索引？"),
+        ("缓存命中一次耗时 0.25 ns。", "缓存命中一次耗时 0.25ns。"),
+    ],
+)
+def test_identity_ignores_copy_formatting(copied, original):
+    assert text_utils.normalize_identity(copied) == text_utils.normalize_identity(original)
+
+
+@pytest.mark.parametrize(
+    "stem",
+    ["12.5ns 的访问延迟", "第十二题 的参数", "(12) × 4 的值", "12.5 小时后"],
+)
+def test_identity_preserves_numbers_that_are_not_question_labels(stem):
+    assert text_utils.normalize_identity(stem) == stem
+
+
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ("快照大小为 64 B。", "快照大小为 64b。"),
+        ("给定字符串 \"64 B\"，有几个字符？", "给定字符串 \"64B\"，有几个字符？"),
+        ("给定字面量 '32 位'。", "给定字面量 '32位'。"),
+        ("计算表达式 12.5 的结果。", "计算表达式 125 的结果。"),
+        ("for i in range(n):\n    a += i", "for i in range(n):\na += i"),
+        ("变量 a 和 B。", "变量 a 和 b。"),
+    ],
+)
+def test_identity_keeps_meaningful_text(left, right):
+    assert text_utils.normalize_identity(left) != text_utils.normalize_identity(right)
+
+
 def test_empty_input_is_safe():
     assert text_utils.normalize(None) == ""
     assert text_utils.tokenize("") == []
