@@ -11,6 +11,8 @@
  *  - 导入文件中的 chunks 一律忽略，以 extracted_text 为准重新切片，保证切片口径统一。
  */
 
+import { OTHER_KEY, subjectKeyOf } from './subjects.js'
+
 export const EXCHANGE_FORMAT = 'wenjing-materials'
 export const EXCHANGE_VERSION = 1
 
@@ -42,13 +44,17 @@ export function buildExchangePayload(items) {
     format: EXCHANGE_FORMAT,
     version: EXCHANGE_VERSION,
     exported_at: new Date().toISOString(),
-    items: (items || []).map((m) => ({
-      material_id: m.material_id,
-      title: m.title,
-      file_type: m.file_type,
-      created_at: m.created_at,
-      extracted_text: restoreText(m)
-    }))
+    items: (items || []).map((m) => {
+      const subject = subjectKeyOf(m.subject)
+      return {
+        material_id: m.material_id,
+        title: m.title,
+        file_type: m.file_type,
+        created_at: m.created_at,
+        extracted_text: restoreText(m),
+        ...(subject && { subject })
+      }
+    })
   }
 }
 
@@ -122,6 +128,7 @@ export function parseExchange(text, existingItems = []) {
       material_id: id,
       title: typeof raw.title === 'string' && raw.title.trim() ? raw.title : `导入资料 ${index + 1}`,
       file_type: typeof raw.file_type === 'string' && raw.file_type.trim() ? raw.file_type : 'text',
+      subject: subjectKeyOf(raw.subject) ?? OTHER_KEY,
       created_at: typeof raw.created_at === 'string' && raw.created_at ? raw.created_at : new Date().toISOString(),
       extracted_text: body
     })

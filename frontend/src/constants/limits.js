@@ -31,3 +31,8 @@ export const CONTEXT_DEFAULTS = {
 }
 /** 上传文件大小上限（前端先拦一道，避免白传） */
 export const UPLOAD_MAX_BYTES = 10 * 1024 * 1024
+/**
+ * 资料提取请求超时（毫秒）——后端解析上限为 60 秒，前端窗口设为 65 秒，
+ * 保证后端的 504 parse_timeout 响应能先返回，而不是前端先把请求中断。
+ */
+export const UPLOAD_TIMEOUT_MS = 65000

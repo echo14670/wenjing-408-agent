@@ -1,0 +1,32 @@
+站点：http://127.0.0.1:5195｜档位：release｜期望提交：cfcd776a609fbcb4782175c6c7ac19b0a570da42
+✅ health: questions=81 skipped=[] llm_configured=True llm_model=beta-mock
+✅ 部署提交号: 后端镜像 cfcd776a609fbcb4782175c6c7ac19b0a570da42｜期望 cfcd776a609fbcb4782175c6c7ac19b0a570da42
+✅ 页面 /: HTTP 200
+✅ 页面 /workbench: HTTP 200
+✅ 页面 /practice: HTTP 200
+✅ 页面 /materials: HTTP 200
+✅ 题目详情: question_id=COP006 选项数=4
+✅ 同考点推荐: HTTP 200 候选=3
+✅ 题号变体·原始题干: 预期 original 实际 original
+✅ 题号变体·第N题前缀: 预期 original 实际 original
+✅ 题号变体·前置空行: 预期 original 实际 original
+✅ 流式协议: delta=3 done=True 总=2.54s｜首末事件间隔 2.14s，具备逐段到达迹象
+✅ 小测接口: 题组 co-memory-01，版本 1，三道题
+
+| 检查项 | 结果 | 证据 |
+| --- | --- | --- |
+| health | ✅ | questions=81 skipped=[] llm_configured=True llm_model=beta-mock |
+| 部署提交号 | ✅ | 后端镜像 cfcd776a609fbcb4782175c6c7ac19b0a570da42｜期望 cfcd776a609fbcb4782175c6c7ac19b0a570da42 |
+| 页面 / | ✅ | HTTP 200 |
+| 页面 /workbench | ✅ | HTTP 200 |
+| 页面 /practice | ✅ | HTTP 200 |
+| 页面 /materials | ✅ | HTTP 200 |
+| 题目详情 | ✅ | question_id=COP006 选项数=4 |
+| 同考点推荐 | ✅ | HTTP 200 候选=3 |
+| 题号变体·原始题干 | ✅ | 预期 original 实际 original |
+| 题号变体·第N题前缀 | ✅ | 预期 original 实际 original |
+| 题号变体·前置空行 | ✅ | 预期 original 实际 original |
+| 流式协议 | ✅ | delta=3 done=True 总=2.54s｜首末事件间隔 2.14s，具备逐段到达迹象 |
+| 小测接口 | ✅ | 题组 co-memory-01，版本 1，三道题 |
+
+合计 13 项：通过 13、跳过 0、失败 0

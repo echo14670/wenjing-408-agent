@@ -7,7 +7,7 @@ import { enrichChat, enrichSearch } from './mockAdapter'
 import { useMockStore, isDemoMode } from '@/store/mock'
 import { DEMO_DATA } from '@/config/mock'
 import { cacheCase } from '@/mock/fixtures/cacheCase'
-import { CHAT_TIMEOUT_MS, SLOW_DELAY_MS } from '@/constants/limits'
+import { CHAT_TIMEOUT_MS, SLOW_DELAY_MS, UPLOAD_TIMEOUT_MS } from '@/constants/limits'
 import { API_PATHS, questionPath } from './paths'
 
 /**
@@ -106,7 +106,9 @@ export async function uploadFile(file, opts = {}) {
       data: form,
       headers: { 'Content-Type': undefined },
       baseURL: origin.baseURL,
-      signal: opts.signal
+      signal: opts.signal,
+      // 资料提取最长等待 60 秒，前端窗口 65 秒，覆盖默认的 10 秒超时。
+      timeout: UPLOAD_TIMEOUT_MS
     })
   )
 }

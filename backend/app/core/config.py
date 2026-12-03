@@ -84,6 +84,11 @@ class Settings:
         self.allowed_upload_extensions: set[str] = {
             e.strip().lower() for e in _upload_exts.split(",") if e.strip()
         }
+        # 资料提取等待上限（秒）：超过该时长仍未完成则返回 504，由前端引导重试。
+        self.parse_timeout_seconds: float = _float("PARSE_TIMEOUT_SECONDS", 60.0)
+        # 受控慢响应测试钩子：默认关闭。开启后才接受 X-Parse-Delay-Seconds 请求头注入延迟，
+        # 用于浏览器实测 40s 成功 / 超 60s 超时，生产环境保持关闭。
+        self.parse_test_hook_enabled: bool = _bool("PARSE_TEST_HOOK_ENABLED", False)
 
         # ---- 检索阈值（三态判定）----
         # 归一化后的综合分落在 [0, 1]。调大 ORIGINAL 会让原题判定更保守（更不容易误判）。
