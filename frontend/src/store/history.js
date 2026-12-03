@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { loadJSON, saveJSON, removeKey, uid } from '../utils/storage'
 import { normalizeHistorySession, previewHistoryImport, historyExport } from '../utils/historyExchange'
+import { buildChatMessages } from '../utils/chatMessages'
 
 const KEY = 'history:v1'
 function loadSessions(stored) {
@@ -45,15 +46,10 @@ export const useHistoryStore = defineStore('history', {
     currentSession(state) {
       return state.sessions.find((s) => s.session_id === state.currentSessionId) || null
     },
-    /** 题干始终保留在现有 session_messages 中，其余只携带最近三轮。 */
     messagesForSession: (state) => (sessionId) => {
       const s = state.sessions.find((x) => x.session_id === sessionId)
       if (!s) return []
-      const context = s.question_stem ? [{ role: 'user', content: s.question_stem }] : []
-      if (s.mode === 'guided' && s.answer_revealed === true) {
-        context.push({ role: 'user', content: '我已主动选择查看答案，可以结合完整答案继续讲解。' })
-      }
-      return context.concat((s.messages || []).slice(-6).map((m) => ({ role: m.role, content: m.content })))
+      return buildChatMessages(s.question_stem, s.messages || [], s.mode === 'guided' && s.answer_revealed === true)
     },
     currentMessages() {
       return this.messagesForSession(this.currentSessionId)

@@ -12,6 +12,7 @@ import { useWjMaterialsStore } from '@/store/wjMaterials'
 import { useUiStore } from '@/store/ui'
 import { useMockStore, isDemoMode } from '@/store/mock'
 import { useWjPracticeStore } from '@/store/wjPractice'
+import { buildChatMessages } from '@/utils/chatMessages'
 import { stripAnswerLeak, detectConflict } from '@/utils/claims'
 import { buildIsolationAudit } from '@/utils/practice'
 import { subjectKeyOf } from '@/utils/subjects'
@@ -51,13 +52,7 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
   function buildSessionMessages() {
     const scope = session.result?.workspaceIntent === 'concept' && session.result.workspaceSubject
     const content = scope ? '学科背景：' + scope + '\n' + session.rawInput : session.rawInput
-    const messages = [{ role: 'user', content }]
-    if (session.mode === 'guided' && session.answerRevealed) {
-      messages.push({ role: 'user', content: '我已主动选择查看答案，可以结合完整答案继续讲解。' })
-    }
-    // 停止生成留下的占位消息没有正文，不进入模型上下文。
-    return messages.concat(session.messages.filter(m => m.content).slice(-6)
-      .map(m => ({ role: m.role, content: m.content })))
+    return buildChatMessages(content, session.messages, session.mode === 'guided' && session.answerRevealed)
   }
   function persist() {
     if (!session.result) return
