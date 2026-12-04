@@ -33,7 +33,8 @@ const emit = defineEmits(['attempt-change', 'submitted', 'variant'])
 
 const quizStore = useWjQuizStore()
 const quiz = ref(null)
-const attempt = ref(null)
+const activeAttemptId = ref('')
+const attempt = computed(() => quizStore.getAttempt(activeAttemptId.value))
 const phase = ref('loading') // loading | answering | submitting | result | error
 const loadError = ref(null)
 const submitError = ref(null)
@@ -86,14 +87,15 @@ async function init(attemptId = props.attemptId) {
     const loaded = await fetchQuiz(props.quizId, { version: wanted?.version })
     if (seq !== requestSeq) return
     quiz.value = loaded
-    attempt.value = wanted ?? quizStore.createAttempt({
+    const opened = wanted ?? quizStore.createAttempt({
       quizId: loaded.quizId,
       version: loaded.version,
       title: loaded.title,
       questionCount: loaded.questions.length
     })
-    quizStore.setCurrent(attempt.value.attemptId)
-    emit('attempt-change', attempt.value.attemptId)
+    activeAttemptId.value = opened.attemptId
+    quizStore.setCurrent(opened.attemptId)
+    emit('attempt-change', opened.attemptId)
     phase.value = isSubmitted.value ? 'result' : 'answering'
     const firstUnanswered = questions.value.findIndex(item => !answers.value[item.questionId])
     const focused = wanted ? questions.value.findIndex(item => item.questionId === props.focusQuestion) : -1
@@ -109,23 +111,20 @@ async function init(attemptId = props.attemptId) {
 
 function choose(questionId, letter) {
   if (phase.value !== 'answering' || !attempt.value) return
-  if (quizStore.saveAnswer(attempt.value.attemptId, questionId, letter)) {
-    // store 是同一对象引用，重新取一次让模板确认
-    attempt.value = quizStore.getAttempt(attempt.value.attemptId)
-  }
+  quizStore.saveAnswer(attempt.value.attemptId, questionId, letter)
 }
 
 async function submit() {
   if (!canSubmit.value || !attempt.value || !quiz.value) return
   const seq = ++requestSeq
   const current = attempt.value
+  const sheet = quiz.value
   phase.value = 'submitting'
   submitError.value = null
   try {
-    const result = await submitQuiz(props.quizId, quiz.value, current.attemptId, current.answers)
+    const result = await submitQuiz(sheet.quizId, sheet, current.attemptId, current.answers)
+    quizStore.markSubmitted(current.attemptId, result, sheet.questions)
     if (seq !== requestSeq) return
-    quizStore.markSubmitted(current.attemptId, result, questions.value)
-    attempt.value = quizStore.getAttempt(current.attemptId)
     phase.value = 'result'
     questionIndex.value = firstMissedQuestion()
     emit('submitted', { attemptId: current.attemptId, score: result.score, total: result.total })
@@ -168,6 +167,12 @@ function showQuestion(index) {
 }
 
 watch(() => [props.quizId, props.attemptId], () => { void init() })
+watch(isSubmitted, submitted => {
+  if (submitted && phase.value === 'answering') {
+    phase.value = 'result'
+    questionIndex.value = firstMissedQuestion()
+  }
+})
 onBeforeUnmount(() => { requestSeq += 1 })
 init()
 </script>
@@ -194,6 +199,9 @@ init()
       </div>
 
       <template v-else-if="quiz">
+        <p v-if="!quizStore.storageOk" class="wb-notice wb-warning" role="status">
+          浏览器暂时无法保存记录，刷新前请保留当前作答页面。
+        </p>
         <div v-if="phase === 'result' && result" class="quiz-score-card" role="status">
           <div class="quiz-score-ring" aria-hidden="true">
             <svg width="74" height="74" viewBox="0 0 74 74">

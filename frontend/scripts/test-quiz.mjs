@@ -18,7 +18,11 @@ globalThis.localStorage = {
 }
 globalThis.window = { localStorage }
 
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+const server = await createServer({
+  server: { middlewareMode: true },
+  appType: 'custom',
+  optimizeDeps: { noDiscovery: true }
+})
 let passed = 0
 let failed = 0
 function check(name, condition, extra = '') {
@@ -98,6 +102,44 @@ try {
   check('3i 未交卷摘要显示进度', summary.status === '未交卷' && summary.detail.includes('已答 0/3'))
   check('3j 已交卷摘要显示分数', reloaded.summaryOf(a1.attemptId).detail.includes('2/3'))
   check('3k 不存在的 ID 返回 null', reloaded.getAttempt('nope') === null && reloaded.summaryOf('nope') === null)
+
+  const quizKeyPrefix = 'wj:v1:quiz:attempt:'
+  const left = useWjQuizStore(createPinia())
+  const right = useWjQuizStore(createPinia())
+  const savedDraft = left.createAttempt({ quizId: q.quizId, version: q.version })
+  left.saveAnswer(savedDraft.attemptId, 'COP005', 'A')
+  const otherDraft = right.createAttempt({ quizId: q.quizId, version: q.version })
+  right.saveAnswer(otherDraft.attemptId, 'COP006', 'B')
+  const afterTabs = useWjQuizStore(createPinia())
+  check('两个先打开的标签页分别保存时保留两份草稿', () =>
+    afterTabs.getAttempt(savedDraft.attemptId)?.answers.COP005 === 'A' &&
+    afterTabs.getAttempt(otherDraft.attemptId)?.answers.COP006 === 'B')
+  check('同一作答在另一标签页新增选项时保留先前选项', () =>
+    right.saveAnswer(savedDraft.attemptId, 'COP006', 'B') &&
+    left.saveAnswer(savedDraft.attemptId, 'COP007', 'B') &&
+    Object.keys(left.getAttempt(savedDraft.attemptId).answers).length === 3)
+  right.saveAnswer(savedDraft.attemptId, 'COP005', 'B')
+  left.markSubmitted(savedDraft.attemptId, r, q.questions)
+  check('同一答卷交卷保存后端实际判分所用的选项', () =>
+    left.getAttempt(savedDraft.attemptId).answers.COP005 === 'A' &&
+    !right.saveAnswer(savedDraft.attemptId, 'COP007', 'A') &&
+    !right.markSubmitted(savedDraft.attemptId, r, q.questions))
+
+  const legacyKey = 'wj:v1:quiz:attempts'
+  const legacyAttempt = { ...right.getAttempt(otherDraft.attemptId), attemptId: 'legacy-draft' }
+  localStorage.setItem(legacyKey, JSON.stringify({ [legacyAttempt.attemptId]: legacyAttempt }))
+  const migration = useWjQuizStore(createPinia())
+  check('旧版本作答记录仍可恢复', migration.getAttempt('legacy-draft')?.answers.COP006 === 'B')
+  migration.saveAnswer('legacy-draft', 'COP005', 'A')
+  check('编辑旧草稿后按作答 ID 保存', () =>
+    localStorage.getItem(legacyKey) === null &&
+    JSON.parse(localStorage.getItem(quizKeyPrefix + 'legacy-draft')).answers.COP005 === 'A')
+
+  const recentlyDeleted = otherDraft.attemptId
+  migration.removeAttempt(recentlyDeleted)
+  check('另一个标签页保存时不恢复已删除的作答', () =>
+    !left.saveAnswer(recentlyDeleted, 'COP005', 'A') &&
+    useWjQuizStore(createPinia()).getAttempt(recentlyDeleted) === null)
 
   console.log('\n[4] 结果文字与状态')
   check('4a 正确显示正确', quiz.resultLabel({ selected: 'A', isCorrect: true }) === '正确')
