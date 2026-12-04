@@ -1,7 +1,7 @@
 """小测（quiz）接口出入参模型 —— 对齐 Beta 冲刺任务书。
 
 出卷只输出作答需要的字段（question_id/stem/options/source_ref），
-标准答案与解析在交卷后返回。
+标准答案与解析在交卷后或主动查看时返回。
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.schemas.question import Question
 
 
 class QuizQuestion(BaseModel):
@@ -35,6 +37,20 @@ class QuizGenerateRequest(BaseModel):
     question_count: Literal[3, 5] = 3
 
 
+class QuizQuestionRef(BaseModel):
+    version: str = Field(min_length=1, max_length=64)
+    question_id: str = Field(min_length=1, max_length=128)
+
+
+class QuizHintRequest(QuizQuestionRef):
+    quiz_id: str = Field(min_length=1, max_length=128)
+
+
+class QuizSolution(BaseModel):
+    answer: str
+    solution: str
+
+
 class QuizSubmitRequest(BaseModel):
     """POST /api/quiz/{quiz_id}/submit 入参。"""
 
@@ -52,6 +68,7 @@ class QuizReviewRequest(QuizSubmitRequest):
 class QuizReviewContext:
     prompt: str
     citation: str
+    hint_question: Question | None = None
 
 
 class QuizResultItem(BaseModel):

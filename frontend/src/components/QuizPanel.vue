@@ -3,14 +3,15 @@
  * 小测作答面板（Beta §08 · 王翔鹏）。
  *
  * 职责边界：
- *   - 出卷、判分都走真实接口；前端不算分、不保存标准答案；
+ *   - 出卷、判分都走真实接口，前端不算分；
  *   - 本机只存 attempt_id / 题组版本 / 所选项 / 判分结果；
  *   - 刷新续答、重做、旧成绩查看都按 attempt_id 还原；
  *   - 页面外壳与入口由黄俊凡接工作台，本组件只接受 props 并回传 attempt 变化。
  */
 import AppBadge from '@/components/common/AppBadge.vue'
+import QuizQuestionHelp from '@/components/QuizQuestionHelp.vue'
 import QuizReviewChat from '@/components/QuizReviewChat.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { fetchQuiz, submitQuiz } from '@/api/quiz'
 import { useWjQuizStore } from '@/store/wjQuiz'
 import { errorText } from '@/api/errors'
@@ -24,10 +25,11 @@ const props = defineProps({
   quizId: { type: String, default: 'co-memory-01' },
   /** 从学习记录或 URL 传入：打开原草稿或固定成绩 */
   attemptId: { type: String, default: '' },
+  focusQuestion: { type: String, default: '' },
   /** 嵌入工作台时不需要外层大标题 */
   embedded: { type: Boolean, default: false }
 })
-const emit = defineEmits(['attempt-change', 'submitted'])
+const emit = defineEmits(['attempt-change', 'submitted', 'variant'])
 
 const quizStore = useWjQuizStore()
 const quiz = ref(null)
@@ -92,7 +94,10 @@ async function init(attemptId = props.attemptId) {
     emit('attempt-change', attempt.value.attemptId)
     phase.value = isSubmitted.value ? 'result' : 'answering'
     const firstUnanswered = questions.value.findIndex(item => !answers.value[item.questionId])
-    questionIndex.value = isSubmitted.value ? firstMissedQuestion() : Math.max(0, firstUnanswered)
+    const focused = wanted ? questions.value.findIndex(item => item.questionId === props.focusQuestion) : -1
+    questionIndex.value = focused >= 0
+      ? focused
+      : isSubmitted.value ? firstMissedQuestion() : Math.max(0, firstUnanswered)
   } catch (err) {
     if (seq !== requestSeq) return
     loadError.value = err
@@ -135,6 +140,10 @@ function redo() {
   void init('')
 }
 
+function openVariant(paper) {
+  emit('variant', paper, currentQuestion.value.questionId)
+}
+
 function firstMissedQuestion() {
   return Math.max(0, questions.value.findIndex(item => grades.value.get(item.questionId)?.isCorrect === false))
 }
@@ -157,6 +166,7 @@ function showQuestion(index) {
 }
 
 watch(() => [props.quizId, props.attemptId], () => { void init() })
+onBeforeUnmount(() => { requestSeq += 1 })
 init()
 </script>
 
@@ -239,6 +249,9 @@ init()
             </details>
           </template>
           <p v-if="currentQuestion.sourceRef" class="quiz-source">来源 · {{ currentQuestion.sourceRef }}</p>
+          <QuizQuestionHelp v-if="phase === 'answering' || phase === 'result'" :quiz="quiz"
+            :question="currentQuestion" :selection="answers[currentQuestion.questionId]"
+            :submitted="isSubmitted" @variant="openVariant" />
         </article>
 
         <div v-if="submitError" class="wb-notice wb-warning" role="alert">

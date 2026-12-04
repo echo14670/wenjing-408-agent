@@ -14,6 +14,8 @@
 | `/api/quiz/generate` | POST | 按学科从已核验题库生成小测快照 |
 | `/api/quiz/{quiz_id}` | GET | 小测出卷（题组 co-memory-01，作答字段不含答案） |
 | `/api/quiz/{quiz_id}/submit` | POST | 小测交卷判分（按版本判分，返回总分与逐题结果） |
+| `/api/quiz/{quiz_id}/questions/{question_id}/solution` | GET | 主动查看指定版本的单题答案与解析 |
+| `/api/quiz/{quiz_id}/variant` | POST | 从指定题生成一道同考点模拟变式 |
 | `/api/model-config` | POST/GET | 旧版 Web 本地模型配置（公开部署默认不启用） |
 | `/api/health` | GET | 题库与索引自检，含 `llm_configured`/`llm_model` |
 
@@ -258,6 +260,12 @@
 在 `POST /api/chat` 中传入可选的 `quiz_review`，含 `quiz_id`、`version`、`attempt_id`、当前 `question_id` 和完整 `answers`。后端按快照重新校验作答，提供本次分数、正确选项和解析。题组外题号返回 400 `quiz_review_question`。历史消息由浏览器按作答 ID 保存并随请求发送。
 
 `continue_from` 可随同原对话发送，内容为已生成的回复。流式增量发送后续文字，结束响应返回拼接后的完整回复。
+
+### 交卷前帮助与同考点变式
+
+- 交卷前给提示时，`POST /api/chat` 使用 `mode: "guided"`，传入 `quiz_hint: { quiz_id, version, question_id }`。后端从该版本快照取当前题，模型收到题面和选项，提示会经过现有引导模式的答案检查。`quiz_hint` 与 `quiz_review` 互斥。
+- 主动查看解析时，`GET /api/quiz/{quiz_id}/questions/{question_id}/solution?version=...` 返回 `{ answer, solution }`。原出卷接口仍只返回作答所需字段。题号不属于指定卷时返回 404。
+- 生成同考点变式时，`POST /api/quiz/{quiz_id}/variant` 接收 `{ version, question_id }`。通过结构检查和模型盲解复核时返回 201 和一题的标准小测出卷响应，使用同一套交卷、历史恢复与复盘流程。复核未通过时返回 422 `quiz_variant_rejected`，超时返回 504 `quiz_variant_timeout`。
 
 ## 统一错误结构
 

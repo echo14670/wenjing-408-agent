@@ -1,10 +1,11 @@
-"""小测出卷、从已核验题库组卷，以及按题面快照判分。"""
+"""小测出卷、单题帮助、模拟变式与按题面快照判分。"""
 
 from __future__ import annotations
 
 import json
 import os
 import re
+from asyncio import timeout
 from functools import lru_cache
 from pathlib import Path
 from random import sample
@@ -12,34 +13,43 @@ from string import ascii_uppercase
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Header, HTTPException, Request, status
 
+from app.api.model_config import configured_client, require_profiles
+from app.core.config import get_settings
 from app.deps import get_question_store
+from app.schemas.question import Question
 
 from app.schemas.quiz import (
     QuizGenerateRequest,
+    QuizHintRequest,
     QuizQuestion,
+    QuizQuestionRef,
     QuizResponse,
     QuizReviewContext,
     QuizReviewRequest,
     QuizResultItem,
+    QuizSolution,
     QuizSubmitRequest,
     QuizSubmitResponse,
 )
+from app.services.agent import LLMNotConfiguredError, LLMUpstreamError, OpenAICompatibleClient
+from app.services.model_profiles import ModelConfigError
+from app.services.quiz_variant import VariantRejected, generate_variant
 
 router = APIRouter(prefix="/api", tags=["quiz"])
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 QUIZ_CATALOG_PATH = BACKEND_ROOT / "data" / "quiz_catalog.json"
 GENERATED_QUIZ_DIR = Path(os.environ.get("GENERATED_QUIZ_DIR", BACKEND_ROOT / ".local" / "quizzes"))
-GENERATED_ID = re.compile(r"bank-(?:ds|co|os|cn)-[0-9a-f]{32}")
+GENERATED_ID = re.compile(r"(?:bank|variant)-(ds|co|os|cn)-[0-9a-f]{32}")
 SUBJECT_NAMES = {
     "ds": "数据结构",
     "co": "计算机组成原理",
     "os": "操作系统",
     "cn": "计算机网络",
 }
-SNAPSHOT_FIELDS = {"question_id", "stem", "options", "answer", "solution", "source_ref"}
+SNAPSHOT_FIELDS = {"question_id", "stem", "options", "answer", "solution", "source_ref", "knowledge_points"}
 
 
 @lru_cache(maxsize=1)
@@ -119,7 +129,10 @@ def generate_quiz(payload: QuizGenerateRequest) -> QuizResponse:
         "title": f"{subject}小测",
         "questions": [question.model_dump(include=SNAPSHOT_FIELDS) for question in selected],
     }
-    quiz_id = f"bank-{payload.subject}-{uuid4().hex}"
+    return _save_generated(f"bank-{payload.subject}-{uuid4().hex}", snapshot)
+
+
+def _save_generated(quiz_id: str, snapshot: dict) -> QuizResponse:
     version = "1"
     saved = {"current_version": version, "versions": {version: snapshot}}
     try:
@@ -141,6 +154,82 @@ def get_quiz(quiz_id: str, version: str | None = None) -> QuizResponse:
     quiz = _get_quiz(quiz_id)
     version = quiz["current_version"] if version is None else version
     return _question_sheet(quiz_id, version, _get_snapshot(quiz, version))
+
+
+def _find_question(quiz_id: str, version: str, question_id: str) -> dict:
+    snapshot = _get_snapshot(_get_quiz(quiz_id), version)
+    for question in snapshot["questions"]:
+        if question["question_id"] == question_id:
+            return question
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={"code": "quiz_question_not_found", "message": "这个题目不在指定题卷和版本中。"},
+    )
+
+
+def _subject_id(quiz_id: str) -> str:
+    match = GENERATED_ID.fullmatch(quiz_id)
+    return match.group(1) if match else "co"
+
+
+@router.get("/quiz/{quiz_id}/questions/{question_id}/solution", response_model=QuizSolution)
+def reveal_quiz_solution(quiz_id: str, question_id: str, version: str) -> QuizSolution:
+    item = _find_question(quiz_id, version, question_id)
+    return QuizSolution(answer=item["answer"], solution=item["solution"])
+
+
+def build_quiz_hint(request: QuizHintRequest) -> QuizReviewContext:
+    item = _find_question(request.quiz_id, request.version, request.question_id)
+    subject = SUBJECT_NAMES[_subject_id(request.quiz_id)]
+    question = Question(
+        question_id=item["question_id"], subject=subject, stem=item["stem"],
+        options=item["options"], answer=item["answer"],
+    )
+    lines = [f"科目：{subject}", f"题干：{question.stem}", "选项："]
+    lines.extend(f"{letter}. {option}" for letter, option in zip(ascii_uppercase, question.options))
+    return QuizReviewContext(
+        prompt="\n".join(lines),
+        citation=f"当前小测题面：{request.question_id}",
+        hint_question=question,
+    )
+
+
+@router.post("/quiz/{quiz_id}/variant", response_model=QuizResponse, status_code=status.HTTP_201_CREATED)
+async def create_quiz_variant(
+    quiz_id: str,
+    payload: QuizQuestionRef,
+    request: Request,
+    user_api_key: str | None = Header(default=None, alias="X-User-LLM-Key"),
+    model_profile: str | None = Header(default=None, alias="X-Wenjing-Model-Profile", max_length=64),
+) -> QuizResponse:
+    seed = _find_question(quiz_id, payload.version, payload.question_id)
+    subject = _subject_id(quiz_id)
+    try:
+        if model_profile:
+            profile = require_profiles(request).get(model_profile)
+            client = configured_client(profile.base_url, profile.model, profile.api_key)
+        else:
+            settings = get_settings()
+            key = (user_api_key or settings.llm_api_key or "").strip()
+            if not key or not settings.llm_model:
+                raise LLMNotConfiguredError("请先在模型配置中选择可用模型。")
+            client = OpenAICompatibleClient.from_settings(settings, api_key=key)
+        async with timeout(105):
+            variant = await generate_variant(client, seed, SUBJECT_NAMES[subject])
+    except ModelConfigError as error:
+        raise HTTPException(error.status_code, str(error)) from error
+    except LLMNotConfiguredError as error:
+        raise HTTPException(503, {"code": "llm_not_configured", "message": str(error)}) from error
+    except VariantRejected as error:
+        raise HTTPException(422, {"code": "quiz_variant_rejected", "message": str(error)}) from error
+    except TimeoutError as error:
+        raise HTTPException(504, {"code": "quiz_variant_timeout", "message": "生成或复核超时，可以稍后重试。"}) from error
+    except LLMUpstreamError as error:
+        raise HTTPException(502, {"code": "llm_upstream_error", "message": str(error)}) from error
+    return _save_generated(
+        f"variant-{subject}-{uuid4().hex}",
+        {"title": f"{SUBJECT_NAMES[subject]} · 模拟变式", "questions": [variant]},
+    )
 
 
 def _grade_snapshot(questions: list[dict], answers: dict[str, str]) -> list[QuizResultItem]:

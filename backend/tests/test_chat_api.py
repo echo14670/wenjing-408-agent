@@ -579,6 +579,31 @@ def test_quiz_review_rejects_a_question_outside_the_sheet(chat_client):
     assert response.json()["detail"]["code"] == "quiz_review_question"
 
 
+def test_quiz_hint_uses_the_current_question_without_providing_its_key(chat_client):
+    client, fake = chat_client
+    fake.replies = ["标准答案为 A。", "先按块大小求块内偏移需要多少位。"]
+    payload = {
+        "mode": "guided",
+        "session_messages": [{"role": "user", "content": "我暂选了 B，需要一个提示。"}],
+        "quiz_hint": {"quiz_id": "co-memory-01", "version": "1", "question_id": "COP005"},
+    }
+    result = client.post("/api/chat", json=payload, headers={"Accept": "application/x-ndjson"})
+    assert result.status_code == 200
+    event, = [json.loads(line) for line in result.iter_lines()]
+    assert event["type"] == "done"
+    assert event["response"]["reply"] == "先按块大小求块内偏移需要多少位。"
+    assert event["response"]["tool_result"] == ""
+    assert "主存容量 1 GB" in fake.system
+    assert "块内偏移 = log" not in fake.system
+    assert "组相联映射" not in fake.system
+    assert fake.messages[-1]["content"] == "我暂选了 B，需要一个提示。"
+    payload["mode"] = "direct"
+    assert client.post("/api/chat", json=payload).status_code == 422
+    payload["mode"] = "guided"
+    payload["quiz_hint"]["question_id"] = "DS001"
+    assert client.post("/api/chat", json=payload).status_code == 404
+
+
 def test_continue_stream_uses_partial_answer_and_preserves_its_prefix(chat_client):
     client, fake = chat_client
     payload = user_variant_request("请解释二叉树的前序遍历")

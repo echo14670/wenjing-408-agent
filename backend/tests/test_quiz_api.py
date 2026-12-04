@@ -187,3 +187,80 @@ def test_generate_quiz_uses_verified_subject_cards_and_freezes_sheet(client, mon
 ])
 def test_generate_quiz_rejects_unsupported_filters(client, payload):
     assert client.post("/api/quiz/generate", json=payload).status_code == 422
+
+
+def test_quiz_solution_resolves_a_single_question_in_the_requested_version(client):
+    base = "/api/quiz/co-memory-01/questions"
+    response = client.get(base + "/COP005/solution", params={"version": "1"})
+    assert response.status_code == 200
+    assert response.json()["answer"] == "A"
+    assert response.json()["solution"]
+    assert client.get(base + "/DS001/solution", params={"version": "1"}).status_code == 404
+    assert client.get(base + "/COP005/solution", params={"version": "99"}).status_code == 400
+
+
+@pytest.fixture
+def variant_model(monkeypatch):
+    class FakeModel:
+        def __init__(self):
+            self.calls = []
+            self.candidate = {
+                "stem": "两个 Cache 地址的块内偏移相同，标记也相同，但索引不同。下列哪项成立？",
+                "options": ["位于不同缓存组", "指向同一缓存行", "主存地址完全相同", "两个地址没有块内偏移"],
+                "answer": "A",
+            }
+            self.review = {
+                "same_concept": True, "unique_answer": True, "answer": "A",
+                "solution": "索引直接选中缓存组，因此索引不同一定进入不同组。",
+            }
+
+        async def complete(self, *, system, messages):
+            data = json.loads(messages[-1]["content"])
+            self.calls.append(data)
+            return json.dumps(self.review if "variant" in data else self.candidate, ensure_ascii=False)
+
+    fake = FakeModel()
+    monkeypatch.setattr(quiz.get_settings(), "llm_model", "fixture")
+    monkeypatch.setattr(quiz.OpenAICompatibleClient, "from_settings", lambda *_args, **_kwargs: fake)
+    return fake
+
+
+def _create_variant(client):
+    return client.post(
+        "/api/quiz/co-memory-01/variant",
+        json={"version": "1", "question_id": "COP005"},
+        headers={"X-User-LLM-Key": "test"},
+    )
+
+
+def test_variant_reuses_persistent_quiz_sheet_and_grader(client, variant_model):
+    response = _create_variant(client)
+    assert response.status_code == 201
+    sheet = response.json()
+    assert sheet["quiz_id"].startswith("variant-co-")
+    assert len(sheet["questions"]) == 1
+    card = sheet["questions"][0]
+    assert "answer" not in card and "solution" not in card
+    review_input = variant_model.calls[1]
+    assert "COP005" in card["source_ref"]
+    assert set(review_input["variant"]) == {"stem", "options"}
+    assert "answer" not in review_input["source"]
+    route = f"/api/quiz/{sheet['quiz_id']}"
+    assert client.get(route, params={"version": "1"}).json() == sheet
+    payload = {"version": "1", "attempt_id": "variant-practice", "answers": {card["question_id"]: "A"}}
+    grade = client.post(route + "/submit", json=payload)
+    assert grade.status_code == 200
+    assert grade.json()["score"] == 1
+    assert grade.json()["results"][0]["solution"] == variant_model.review["solution"]
+    payload["answers"]["COP005"] = "A"
+    assert client.post(route + "/submit", json=payload).status_code == 400
+
+
+@pytest.mark.parametrize("change", [{"answer": "B"}, {"same_concept": False}, {"unique_answer": False}])
+def test_variant_rejects_failed_blind_review(client, variant_model, change):
+    variant_model.review.update(change)
+    response = _create_variant(client)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "quiz_variant_rejected"
+    assert len(variant_model.calls) == 4
+    assert not quiz.GENERATED_QUIZ_DIR.exists()
