@@ -18,7 +18,10 @@
 | 公开站模型 | **`Qwen/Qwen2.5-7B-Instruct`**（SiliconFlow）—— **本轮公开发布口径** |
 | Windows 包 | `wenjing-408-agent-v0.2.0-beta.1-windows.zip`，1 279 898 字节 |
 | 包 SHA-256 | `ee452f21d3002b2811e55716f018e70644081621223283cb2337bb731c2a9c70` |
-| 前端静态资源 | 与 Windows 包内置 `frontend/dist` **同一份产物**：`index.html` SHA-256 `873e25ca1603c72c4b2a603b9d30ca1ba653750485c061245403B35ED73CB46A`，65 个资源 |
+| 前端静态资源 | 与 Windows 包内置 `frontend/dist` **同一份产物**：`index.html` SHA-256 `873e25ca1603c72c4b2a603b9d30ca1ba653750485c061245403b35ED73CB46A`，65 个资源 |
+| Tag | **`v0.2.0-beta.1`** → `27c78b2`（annotated，已推送） |
+| GitHub Release | **https://github.com/echo14670/wenjing-408-agent/releases/tag/v0.2.0-beta.1**（prerelease，附件 1 个） |
+| Release 附件 | `wenjing-408-agent-v0.2.0-beta.1-windows.zip`，1 279 898 字节；GitHub 资产 `digest=sha256:ee452f21…` 与本地构建值一致 |
 | 回滚点 | 镜像 `wenjing-backend:backup-20261204-212340`（= `9e9793a`）+ 静态 `/opt/backup-web-20261204-212340.tgz` 与 `/opt/backup-web-20261204-213506.tgz` |
 
 ### 模型口径说明
