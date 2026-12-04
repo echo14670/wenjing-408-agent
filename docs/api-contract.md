@@ -265,7 +265,7 @@
 
 - 交卷前给提示时，`POST /api/chat` 使用 `mode: "guided"`，传入 `quiz_hint: { quiz_id, version, question_id }`。后端从该版本快照取当前题，模型收到题面和选项，提示会经过现有引导模式的答案检查。`quiz_hint` 与 `quiz_review` 互斥。
 - 主动查看解析时，`GET /api/quiz/{quiz_id}/questions/{question_id}/solution?version=...` 返回 `{ answer, solution }`。原出卷接口仍只返回作答所需字段。题号不属于指定卷时返回 404。
-- 生成同考点变式时，`POST /api/quiz/{quiz_id}/variant` 接收 `{ version, question_id }`。通过结构检查和模型盲解复核时返回 201 和一题的标准小测出卷响应，使用同一套交卷、历史恢复与复盘流程。复核未通过时返回 422 `quiz_variant_rejected`，超时返回 504 `quiz_variant_timeout`。
+- 生成同考点变式时，`POST /api/quiz/{quiz_id}/variant` 接收 `{ version, question_id }`。通过结构检查，且模型盲解确认条件完整自洽、同考点及唯一正确选项时返回 201 和一题的标准小测出卷响应，使用同一套交卷、历史恢复与复盘流程。复核未通过时返回 422 `quiz_variant_rejected`，超时返回 504 `quiz_variant_timeout`。
 
 ## 统一错误结构
 

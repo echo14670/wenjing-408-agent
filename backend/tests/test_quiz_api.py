@@ -210,7 +210,7 @@ def variant_model(monkeypatch):
                 "answer": "A",
             }
             self.review = {
-                "same_concept": True, "unique_answer": True, "answer": "A",
+                "same_concept": True, "well_posed": True, "unique_answer": True, "answer": "A",
                 "solution": "索引直接选中缓存组，因此索引不同一定进入不同组。",
             }
 
@@ -265,15 +265,15 @@ def test_variant_rejects_failed_blind_review(client, variant_model, change):
     assert len(variant_model.calls) == 4
     assert not quiz.GENERATED_QUIZ_DIR.exists()
 
-def test_variant_generates_from_bank_concept_then_reviews_against_source(client, variant_model):
+def test_variant_uses_bank_concept_without_passing_source_questions_to_model(client, variant_model):
     response = _create_variant(client)
     assert response.status_code == 201
     generation, review = variant_model.calls
     assert generation["source"]["knowledge_points"] == ["Cache 直接映射地址划分"]
     assert "stem" not in generation["source"]
     assert "options" not in generation["source"]
-    assert "主存容量 1 GB" in review["source"]["stem"]
-    assert review["source"]["knowledge_points"] == generation["source"]["knowledge_points"]
+    assert review["source"] == generation["source"]
+    assert set(review["variant"]) == {"stem", "options"}
 
 
 def test_variant_retries_with_a_new_angle_without_reviewing_a_number_swap(client, variant_model):
@@ -299,3 +299,14 @@ def test_variant_retries_with_a_new_angle_without_reviewing_a_number_swap(client
     assert first["angle"] != retry["angle"]
     assert retry["retry_feedback"]
     assert review["variant"]["stem"] == variant_model.candidate["stem"]
+
+
+def test_variant_rejects_self_contradictory_conditions_even_if_answer_matches(client, variant_model):
+    variant_model.review.update({
+        "well_posed": False,
+        "solution": "题干设定索引位数不变，但组数翻倍后又要求增加索引位数，两个条件无法同时成立。",
+    })
+    response = _create_variant(client)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "quiz_variant_rejected"
+    assert not quiz.GENERATED_QUIZ_DIR.exists()
