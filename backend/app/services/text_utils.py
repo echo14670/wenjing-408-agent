@@ -25,13 +25,18 @@ HAS_JIEBA = jieba is not None
 
 # NFKC 归一化后仍可能残留的排版符号。
 _PUNCT_RE = re.compile(r"[^\w\u4e00-\u9fff]+", re.UNICODE)
-# “第 N 题”后有空白或冒号时视为独立题号，保留“第 12 题的……”等正文引用。
-_EXPLICIT_QUESTION_NO_RE = re.compile(r"^\s*第\s*\d+\s*题(?:\s*[:：]\s*|\s+|$)")
-# 其他题干前缀题号："12."、"（3）"、"IV." 等。
-# 注意：分隔符不能包含空白，否则 "32 位地址" 里的 "32 " 会被误当成题号剥掉。
-_LEADING_NO_RE = re.compile(
-    r"^\s*[（(\[]?\s*(?:第)?\s*[0-9ivxIVX]{1,3}\s*[.、．:：)）\]】]\s*"
+# 保留“第12题的……”或“第十二题 的……”这类正文引用。
+_EXPLICIT_QUESTION_NO_RE = re.compile(
+    r"^\s*第\s*(?:\d+|[零〇一二两三四五六七八九十百千]+)\s*(?:小)?题"
+    r"(?:\s*[:：]\s*|\s+(?=\S)(?!的|中的|里的)|$)"
 )
+_NUMBERED_QUESTION_NO_RE = re.compile(
+    r"^\s*(?:[（(]\s*\d{1,3}\s*[）)]|[【\[]\s*\d{1,3}\s*[】\]]|"
+    # 点号和冒号后紧跟数字时，可能是小数、时间或比例。
+    r"\d{1,3}(?:[.．:：](?!\d)|[、)）]))\s*(?=\w)"
+)
+# 罗马数字保留为召回提示，严格身份比较只接受明确的数字题号。
+_LEADING_ROMAN_NO_RE = re.compile(r"^\s*[\[(]?\s*[ivx]{1,3}[.、:)\]]\s*")
 _ASCII_TOKEN_RE = re.compile(r"[a-z0-9]+(?:\.[a-z0-9]+)*")
 _ASCII_SPLIT_RE = re.compile(r"[a-z]+|\d+")
 _CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
@@ -49,6 +54,18 @@ _NUMBER_RE = re.compile(
     r")?"
 )
 
+# 只去除明确数值和计量单位之间的横向空白，保留数字本身、符号和单位大小写。
+_IDENTITY_UNIT_SPACING_RE = re.compile(
+    r"(?<![a-z0-9_.])(\d+(?:\.\d+)?)[ \t\u00a0\u3000]+"
+    r"(?=(?:" + "|".join((*_ASCII_UNITS, "kib", "mib", "gib", "tib", "bytes", "bits"))
+    + r")(?![a-z0-9_])|[" + _UNIT_CHARS + r"])",
+    flags=re.IGNORECASE | re.ASCII,
+)
+_PROSE_LINE_WRAP_RE = re.compile(r"(?<=[\u3400-\u9fff，。！？；、：])[ \t]*\n[ \t]*(?=[\u3400-\u9fff])")
+_LITERAL_FRAGMENT_RE = re.compile(
+    r"""(\x60{3}[\s\S]*?\x60{3}|\x60[^\x60\r\n]*\x60|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|“[^”]*”|‘[^’]*’)"""
+)
+
 # 仅过滤高频虚词，不过滤单字实词（"组""位""路"在 408 题干里是有义项的参数词）。
 _STOPWORDS = frozenset(
     {
@@ -60,25 +77,36 @@ _STOPWORDS = frozenset(
 )
 
 
+def _strip_question_number(text: str) -> str:
+    value, removed = _EXPLICIT_QUESTION_NO_RE.subn("", text, count=1)
+    if removed:
+        return value
+    return _NUMBERED_QUESTION_NO_RE.sub("", value, count=1)
+
+
 def normalize(text: str | None) -> str:
     """把任意输入压成可比较的检索串：全角转半角、小写、去空白、去标点、去题号前缀。"""
     if not text:
         return ""
-    value = _EXPLICIT_QUESTION_NO_RE.sub("", str(text))
+    value = _strip_question_number(str(text))
     value = unicodedata.normalize("NFKC", value).lower()
-    value = value.replace("\u3000", " ")
-    value = _LEADING_NO_RE.sub("", value)
+    value = _LEADING_ROMAN_NO_RE.sub("", value)
     value = re.sub(r"\s+", "", value)
     value = _PUNCT_RE.sub("", value)
     return value
 
 
 def normalize_identity(text: str | None) -> str:
-    """严格比较题目身份；大小写、内部空白、符号和字符宽度均可能影响答案。"""
+    """严格比较题目身份，只忽略可确认的复制排版差异。"""
     if not text:
         return ""
-    # 只忽略首尾空白和明确的“第 N 题”标记，其他排版差异留给相似题召回。
-    return _EXPLICIT_QUESTION_NO_RE.sub("", str(text)).strip()
+    # 前缀与召回使用同一语法。文本内容仍保留全角、大小写、公式和选项顺序。
+    fragments = _LITERAL_FRAGMENT_RE.split(_strip_question_number(str(text)).strip())
+    for index in range(0, len(fragments), 2):
+        prose = fragments[index].replace("\r\n", "\n").replace("\r", "\n")
+        prose = _PROSE_LINE_WRAP_RE.sub("", prose)
+        fragments[index] = _IDENTITY_UNIT_SPACING_RE.sub(r"\1", prose)
+    return "".join(fragments)
 
 
 def _cjk_bigrams(segment: str) -> list[str]:

@@ -7,6 +7,24 @@
 
 ---
 
+## Beta 候选打包与复验
+
+锁定用于上线和现场演示的同一个 Git 提交后，从仓库根目录构建 Windows ZIP。构建脚本只取该提交的运行文件，并打包生产构建后的前端。ZIP 中的 VERSION.json 和本机服务的 /api/health 都能核对提交号，启动所需的 Python 版本与模型配置见包内 README.md。
+
+```powershell
+python scripts/package_windows.py --ref <候选完整提交号> --version v0.2.0-beta.1 --output-dir <输出目录>
+```
+
+在全新目录解压并用 start-wenjing.cmd 启动后，按 VERSION.json 中的提交号和题数执行正式发布自检。公开站发布时，对公开地址用同样的参数检查，并核对实际运行的模型。
+
+```powershell
+python scripts/beta_acceptance.py --base http://127.0.0.1:4184 --expect-questions <题数>
+python scripts/release_check.py --base http://127.0.0.1:4184 --profile release --expect-commit <候选完整提交号> --expect-questions <题数> --expect-model <实测模型> --package <ZIP路径> --expect-sha256 <构建输出的SHA-256>
+```
+
+发布档同时核对完整题干、三种常见题号、单位空格和实际改参后的检索结果。候选构建、公开站地址、实跑模型和回滚点在正式发布时登记到本台账。以下保留 11 月 22 日的验证记录。
+
+
 ## 一、版本与基线
 
 | 项 | 值 |

@@ -43,6 +43,7 @@ def test_ambiguous_stem_does_not_choose_an_option_version_arbitrarily():
     ('设 C 语言变量 x=1、X=2，表达式 x+1 的值是多少？', '设 C 语言变量 x=1、X=2，表达式 X+1 的值是多少？'),
     ('Cache 容量为 64KB，求其字节数。', 'Cache 容量为 64Kb，求其字节数。'),
     ('字符串 "Ａ" 的 UTF-8 编码是什么？', '字符串 "A" 的 UTF-8 编码是什么？'),
+    ('3 的压缩比表示压缩后的文件是原来大小的几分之几？', '2:3 的压缩比表示压缩后的文件是原来大小的几分之几？'),
 ])
 def test_text_and_code_content_is_not_lost_in_identity(stem, query, monkeypatch):
     from app.services import text_utils

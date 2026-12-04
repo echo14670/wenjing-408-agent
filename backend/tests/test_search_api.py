@@ -133,7 +133,15 @@ def test_health_reports_bank_stats(client: TestClient):
         ("第12题\n", "64 B", "original", "COP006"),
         ("第 12 题 ", "64 B", "original", "COP006"),
         ("第１２题：", "64 B", "original", "COP006"),
+        ("12. ", "64 B", "original", "COP006"),
+        ("１２．", "64 B", "original", "COP006"),
+        ("（12）", "64 B", "original", "COP006"),
+        ("第十二题：", "64 B", "original", "COP006"),
+        ("", "64B", "original", "COP006"),
+        ("第十二题：", "64　B", "original", "COP006"),
         ("第12题\n", "128 B", "similar", None),
+        ("（12）", "128B", "similar", None),
+        ("12. ", "64b", "similar", None),
     ],
 )
 def test_search_handles_question_number_prefix(prefix, block_size, match_type, question_id):
