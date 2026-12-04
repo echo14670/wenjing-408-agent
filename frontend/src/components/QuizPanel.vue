@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 三题小测面板（Beta §08 · 王翔鹏）。
+ * 小测作答面板（Beta §08 · 王翔鹏）。
  *
  * 职责边界：
  *   - 出卷、判分都走真实接口；前端不算分、不保存标准答案；
@@ -9,16 +9,15 @@
  *   - 页面外壳与入口由黄俊凡接工作台，本组件只接受 props 并回传 attempt 变化。
  */
 import AppBadge from '@/components/common/AppBadge.vue'
-import { computed, ref, watch } from 'vue'
+import QuizReviewChat from '@/components/QuizReviewChat.vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { fetchQuiz, submitQuiz } from '@/api/quiz'
 import { useWjQuizStore } from '@/store/wjQuiz'
 import { errorText } from '@/api/errors'
 import { renderRich } from '@/utils/md'
 import {
   ATTEMPT_STATUS,
-  missingQuestions,
-  optionLetters,
-  resultLabel
+  optionLetters
 } from '@/utils/quiz'
 
 const props = defineProps({
@@ -36,7 +35,8 @@ const attempt = ref(null)
 const phase = ref('loading') // loading | answering | submitting | result | error
 const loadError = ref(null)
 const submitError = ref(null)
-const missingHint = ref('')
+const questionIndex = ref(0)
+const questionHeading = ref(null)
 let requestSeq = 0
 
 const questions = computed(() => quiz.value?.questions ?? [])
@@ -44,6 +44,9 @@ const answers = computed(() => attempt.value?.answers ?? {})
 const answeredCount = computed(() => questions.value.filter(q => answers.value[q.questionId]).length)
 const isSubmitted = computed(() => attempt.value?.status === ATTEMPT_STATUS.submitted)
 const result = computed(() => attempt.value?.result ?? null)
+const currentQuestion = computed(() => questions.value[questionIndex.value])
+const grades = computed(() => new Map((result.value?.results ?? []).map(item => [item.questionId, item])))
+const currentResult = computed(() => grades.value.get(currentQuestion.value?.questionId))
 const canSubmit = computed(() => phase.value === 'answering' && answeredCount.value === questions.value.length)
 
 async function init(attemptId = props.attemptId) {
@@ -51,7 +54,6 @@ async function init(attemptId = props.attemptId) {
   phase.value = 'loading'
   loadError.value = null
   submitError.value = null
-  missingHint.value = ''
   const wanted = attemptId ? quizStore.getAttempt(attemptId) : null
   // 指定 ID 不存在时不静默新建，避免学习记录点开变成另一份作答。
   if (attemptId && !wanted) {
@@ -89,6 +91,8 @@ async function init(attemptId = props.attemptId) {
     quizStore.setCurrent(attempt.value.attemptId)
     emit('attempt-change', attempt.value.attemptId)
     phase.value = isSubmitted.value ? 'result' : 'answering'
+    const firstUnanswered = questions.value.findIndex(item => !answers.value[item.questionId])
+    questionIndex.value = isSubmitted.value ? firstMissedQuestion() : Math.max(0, firstUnanswered)
   } catch (err) {
     if (seq !== requestSeq) return
     loadError.value = err
@@ -101,28 +105,22 @@ function choose(questionId, letter) {
   if (quizStore.saveAnswer(attempt.value.attemptId, questionId, letter)) {
     // store 是同一对象引用，重新取一次让模板确认
     attempt.value = quizStore.getAttempt(attempt.value.attemptId)
-    missingHint.value = ''
   }
 }
 
 async function submit() {
   if (!canSubmit.value || !attempt.value || !quiz.value) return
-  const missing = missingQuestions(questions.value, answers.value)
-  if (missing.length) {
-    missingHint.value = `还有 ${missing.length} 题未作答：${missing.join('、')}`
-    return
-  }
   const seq = ++requestSeq
   const current = attempt.value
   phase.value = 'submitting'
   submitError.value = null
-  missingHint.value = ''
   try {
     const result = await submitQuiz(props.quizId, quiz.value, current.attemptId, current.answers)
     if (seq !== requestSeq) return
     quizStore.markSubmitted(current.attemptId, result, questions.value)
     attempt.value = quizStore.getAttempt(current.attemptId)
     phase.value = 'result'
+    questionIndex.value = firstMissedQuestion()
     emit('submitted', { attemptId: current.attemptId, score: result.score, total: result.total })
   } catch (err) {
     if (seq !== requestSeq) return
@@ -137,10 +135,25 @@ function redo() {
   void init('')
 }
 
-function openAttempt(id) {
-  if (!id) return
-  emit('attempt-change', id)
-  void init()
+function firstMissedQuestion() {
+  return Math.max(0, questions.value.findIndex(item => grades.value.get(item.questionId)?.isCorrect === false))
+}
+
+function optionText(letter) {
+  return currentQuestion.value?.options[letter.charCodeAt(0) - 65] || letter
+}
+
+function questionLabel(questionId, index) {
+  const grade = grades.value.get(questionId)
+  const label = '第 ' + (index + 1) + ' 题'
+  if (grade) return label + '，' + (grade.isCorrect ? '正确' : '答错')
+  return answers.value[questionId] ? label + '，已作答' : label
+}
+
+function showQuestion(index) {
+  if (index < 0 || index >= questions.value.length || index === questionIndex.value) return
+  questionIndex.value = index
+  void nextTick(() => questionHeading.value?.focus())
 }
 
 watch(() => [props.quizId, props.attemptId], () => { void init() })
@@ -148,119 +161,134 @@ init()
 </script>
 
 <template>
-  <section class="quiz" :class="{ 'quiz-embedded': embedded }">
-    <header v-if="!embedded" class="quiz-head">
-      <div>
-        <span class="wb-note">三题小测 · {{ quiz?.quizId || quizId }}</span>
-        <h1>{{ quiz?.title || '固定题组小测' }}</h1>
-      </div>
-      <AppBadge v-if="attempt" :tone="isSubmitted ? 'teal' : 'blue'">
-        {{ isSubmitted ? '已交卷' : '未交卷' }}
-      </AppBadge>
-    </header>
+  <QuizReviewChat :attempt="phase === 'result' ? attempt : null" :questions="questions"
+    :question-id="currentQuestion?.questionId">
+    <slot name="navigation" />
+    <section class="quiz" :class="{ 'quiz-embedded': embedded }">
+      <header v-if="!embedded" class="quiz-head">
+        <div>
+          <h1>{{ quiz?.title || '小测练习' }}{{ quiz && !quiz.title.endsWith('小测') ? '小测' : '' }}</h1>
+          <p v-if="phase === 'result' && result" class="quiz-score" role="status">
+            本次得分 <strong>{{ result.score }} / {{ result.total }}</strong>
+          </p>
+        </div>
+        <button v-if="phase === 'result'" type="button" class="wb-secondary" @click="redo">重做一套</button>
+        <AppBadge v-else-if="attempt" tone="blue">未交卷</AppBadge>
+      </header>
 
-    <p v-if="phase === 'loading'" class="wb-notice" role="status">正在读取题组…</p>
+      <p v-if="phase === 'loading'" class="wb-notice" role="status">正在读取题组…</p>
 
-    <div v-else-if="phase === 'error'" class="wb-notice wb-warning" role="alert">
-      {{ loadError?.message || '题组加载失败' }}
-      <span v-if="loadError?.detail"> · {{ loadError.detail }}</span>
-      <button type="button" class="wb-link" @click="init()">重试</button>
-      <button v-if="loadError?.message?.includes('不可用')" type="button" class="wb-link" @click="emit('attempt-change', '')">开始新作答</button>
-    </div>
-
-    <template v-else-if="quiz">
-      <div class="quiz-progress" role="status">
-        <span>作答进度</span>
-        <strong>{{ answeredCount }} / {{ questions.length }}</strong>
-        <span v-if="attempt" class="quiz-attempt">作答 ID · {{ attempt.attemptId }}</span>
+      <div v-else-if="phase === 'error'" class="wb-notice wb-warning" role="alert">
+        {{ loadError?.message || '题组加载失败' }}
+        <span v-if="loadError?.detail"> · {{ loadError.detail }}</span>
+        <button type="button" class="wb-link" @click="init()">重试</button>
+        <button v-if="loadError?.message?.includes('不可用')" type="button" class="wb-link" @click="emit('attempt-change', '')">开始新作答</button>
       </div>
 
-      <ol class="quiz-list">
-        <li v-for="(item, index) in questions" :key="item.questionId" class="wb-question">
+      <template v-else-if="quiz">
+        <div class="quiz-progress">
+          <span v-if="!result" role="status">已答 {{ answeredCount }} / {{ questions.length }} 题</span>
+          <div class="quiz-steps" role="group" aria-label="小测题号">
+            <button v-for="(item, index) in questions" :key="item.questionId" type="button"
+              :class="{ 'quiz-step-done': answers[item.questionId] }"
+              :aria-current="questionIndex === index ? 'step' : undefined"
+              :aria-label="questionLabel(item.questionId, index)"
+              @click="showQuestion(index)">
+              第 {{ index + 1 }} 题
+              <span v-if="grades.has(item.questionId)" class="quiz-step-result"
+                :class="{ 'quiz-step-result-wrong': !grades.get(item.questionId).isCorrect }">
+                <span aria-hidden="true">{{ grades.get(item.questionId).isCorrect ? '✓' : '×' }}</span>
+                {{ grades.get(item.questionId).isCorrect ? '正确' : '答错' }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <article v-if="currentQuestion" :key="currentQuestion.questionId" class="wb-question quiz-question">
           <div class="wb-question-head">
             <div>
-              <span class="wb-note">第 {{ index + 1 }} 题 · {{ item.questionId }}</span>
-              <h2 class="wb-stem">{{ item.stem }}</h2>
+              <span class="wb-note">第 {{ questionIndex + 1 }} 题 / {{ questions.length }}</span>
+              <h2 ref="questionHeading" class="wb-stem" tabindex="-1">{{ currentQuestion.stem }}</h2>
             </div>
-            <AppBadge v-if="result" :tone="result.results.find(r => r.questionId === item.questionId)?.isCorrect ? 'teal' : 'amber'">
-              {{ resultLabel(result.results.find(r => r.questionId === item.questionId)) }}
-            </AppBadge>
           </div>
-
-          <p v-if="item.sourceRef" class="quiz-source">来源 · {{ item.sourceRef }}</p>
-
-          <fieldset class="wb-options" :disabled="phase !== 'answering'">
-            <legend class="wb-sr">为第 {{ index + 1 }} 题选择一个选项</legend>
-            <label
-              v-for="letter in optionLetters(item.options)"
-              :key="letter"
-              :class="{ 'wb-option-selected': answers[item.questionId] === letter }"
-            >
-              <input
-                type="radio"
-                :name="`quiz-${attempt?.attemptId}-${item.questionId}`"
-                :value="letter"
-                :checked="answers[item.questionId] === letter"
-                @change="choose(item.questionId, letter)"
-              >
-              <span>{{ item.options[letter.charCodeAt(0) - 65] }}</span>
+          <fieldset v-if="!currentResult" class="wb-options" :disabled="phase !== 'answering'">
+            <legend class="wb-sr">为第 {{ questionIndex + 1 }} 题选择一个选项</legend>
+            <label v-for="letter in optionLetters(currentQuestion.options)" :key="letter"
+              :class="{ 'wb-option-selected': answers[currentQuestion.questionId] === letter }">
+              <input type="radio"
+                :name="'quiz-' + attempt?.attemptId + '-' + currentQuestion.questionId"
+                :value="letter" :checked="answers[currentQuestion.questionId] === letter"
+                @change="choose(currentQuestion.questionId, letter)">
+              <span>{{ currentQuestion.options[letter.charCodeAt(0) - 65] }}</span>
             </label>
           </fieldset>
+          <template v-if="currentResult">
+            <div class="quiz-review-options">
+              <div v-if="!currentResult.isCorrect" class="quiz-review-option quiz-review-wrong">
+                <span>你的选择</span><strong>{{ optionText(currentResult.selected) || '未作答' }}</strong>
+              </div>
+              <div class="quiz-review-option quiz-review-correct">
+                <span>{{ currentResult.isCorrect ? '你的选择 · 正确' : '正确答案' }}</span>
+                <strong>{{ optionText(currentResult.correct) }}</strong>
+              </div>
+            </div>
+            <div v-if="currentResult.solution" class="wb-rich quiz-explanation" v-html="renderRich(currentResult.solution)"></div>
+            <details v-if="currentQuestion.options.length" class="quiz-full-options">
+              <summary>查看全部选项</summary>
+              <ul><li v-for="option in currentQuestion.options" :key="option">{{ option }}</li></ul>
+            </details>
+          </template>
+          <p v-if="currentQuestion.sourceRef" class="quiz-source">来源 · {{ currentQuestion.sourceRef }}</p>
+        </article>
 
-          <div v-if="result" class="wb-solution">
-            <p>
-              <strong :class="{ 'wb-incorrect': !result.results.find(r => r.questionId === item.questionId)?.isCorrect }">
-                {{ resultLabel(result.results.find(r => r.questionId === item.questionId)) }}
-              </strong>
-              你的选择：{{ result.results.find(r => r.questionId === item.questionId)?.selected || '未作答' }}
-              · 正确选项：{{ result.results.find(r => r.questionId === item.questionId)?.correct }}
-            </p>
-            <div v-if="result.results.find(r => r.questionId === item.questionId)?.solution" class="wb-rich"
-              v-html="renderRich(result.results.find(r => r.questionId === item.questionId).solution)"></div>
+        <div v-if="submitError" class="wb-notice wb-warning" role="alert">
+          交卷失败：{{ errorText(submitError) }} · 选项已保留，可重试。
+        </div>
+
+        <div v-if="phase === 'answering' || phase === 'submitting'" class="quiz-actions">
+          <div class="quiz-pagination">
+            <button type="button" class="wb-secondary" :disabled="questionIndex === 0" @click="showQuestion(questionIndex - 1)">上一题</button>
+            <button type="button" class="wb-secondary" :disabled="questionIndex === questions.length - 1" @click="showQuestion(questionIndex + 1)">下一题</button>
           </div>
-        </li>
-      </ol>
-
-      <p v-if="missingHint" class="wb-notice wb-warning" role="alert">{{ missingHint }}</p>
-      <div v-if="submitError" class="wb-notice wb-warning" role="alert">
-        交卷失败：{{ errorText(submitError) }} · 选项已保留，可重试。
-      </div>
-
-      <div class="quiz-actions">
-        <template v-if="phase === 'answering' || phase === 'submitting'">
-          <button type="button" class="wb-primary" :disabled="!canSubmit || phase === 'submitting'" @click="submit">
+          <button type="button" class="wb-primary" :disabled="!canSubmit" @click="submit">
             {{ phase === 'submitting' ? '正在交卷…' : '交卷' }}
           </button>
           <span v-if="!canSubmit" class="quiz-tip">选完全部题目后交卷</span>
-        </template>
-        <template v-else-if="phase === 'result'">
-          <div class="quiz-score" role="status">
-            本次得分 <strong>{{ result?.score }} / {{ result?.total }}</strong>
-            <span v-if="attempt?.version">· 题组版本 {{ attempt.version }}</span>
-          </div>
-          <button type="button" class="wb-primary" @click="redo">重做一套</button>
-        </template>
-      </div>
-    </template>
-  </section>
+        </div>
+      </template>
+    </section>
+    <slot name="history" />
+  </QuizReviewChat>
 </template>
 
 <style scoped>
 .quiz { max-width: 860px; }
-.quiz-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.quiz-head h1 { margin: 4px 0 0; font-size: 22px; }
-.quiz-progress { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--wb-muted); }
-.quiz-progress strong { color: var(--wb-text); font-size: 14px; }
-.quiz-attempt { margin-left: auto; font-family: var(--wb-font-mono, monospace); font-size: 11px; }
-.quiz-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.quiz-list .wb-question-head h2 { margin: 4px 0 0; font-size: 15px; font-weight: 500; }
-.quiz-source { margin: 0; font-size: 12px; color: var(--wb-muted); overflow-wrap: anywhere; }
-.quiz-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-.quiz-tip { font-size: 12px; color: var(--wb-muted); }
-.quiz-score { font-size: 14px; }
-.quiz-score strong { font-size: 19px; color: var(--wb-accent); }
-@media (max-width: 420px) {
-  .quiz-attempt { width: 100%; margin-left: 0; }
-  .quiz-actions .wb-primary { width: 100%; }
+.quiz-head { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.quiz-head h1 { margin: 4px 0 0; font-size: 25px; }
+.quiz-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 12px; font-size: 13px; color: var(--wb-muted); }
+.quiz-steps, .quiz-pagination { display: flex; flex-wrap: wrap; gap: 8px; }
+.quiz-steps button {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 38px; padding: 5px 12px;
+  border: 1px solid var(--wb-border); border-radius: 8px; background: var(--wb-paper); color: var(--wb-ink);
 }
+.quiz-steps .quiz-step-done { background: var(--wb-soft); }
+.quiz-steps button[aria-current="step"] { border-color: var(--wb-accent); background: var(--wb-active); font-weight: 650; }
+.quiz-step-result { color: #386948; font-size: 12px; }
+.quiz-step-result-wrong { color: #8a482a; }
+.quiz-question .wb-question-head h2 { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.6; }
+.quiz-question .wb-question-head h2:focus { outline: none; }
+.quiz-source { margin: 0; font-size: 12px; color: var(--wb-muted); overflow-wrap: anywhere; }
+.quiz-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.quiz-pagination { margin-right: auto; }
+.quiz-tip { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--wb-muted); }
+.quiz-score { margin-top: 5px; font-size: 14px; color: var(--wb-muted); }
+.quiz-review-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+.quiz-review-option { display: grid; gap: 2px; padding: 8px 11px; border-radius: 7px; }
+.quiz-review-option span { font-size: 12px; }
+.quiz-review-wrong { background: #fbefea; color: #743720; }
+.quiz-review-correct { background: #edf5ef; color: #2c5d3d; }
+.quiz-explanation { margin-top: 12px; }
+.quiz-full-options { margin: 9px 0; font-size: 13px; color: var(--wb-muted); }
+.quiz-full-options ul { margin: 5px 0; padding-inline-start: 21px; }
+.quiz-score strong { font-size: 22px; color: var(--wb-accent); }
 </style>

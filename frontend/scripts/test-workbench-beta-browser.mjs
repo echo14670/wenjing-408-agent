@@ -82,8 +82,8 @@ try {
   await quizLink.click()
   await page.waitForURL(quizURL)
   for (const [i, letter] of ['A', 'B', 'B'].entries()) {
-    const index = i * questions[0].options.length + letter.charCodeAt(0) - 65
-    await quizRadios.nth(index).check()
+    if (i) await page.getByRole('button', { name: '下一题', exact: true }).click()
+    await quizRadios.nth(letter.charCodeAt(0) - 65).check()
   }
   const resultId = new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('attempt')
   assert.ok(resultId && resultId !== draftId)
@@ -93,6 +93,7 @@ try {
   await page.goto(historyURL)
   await page.getByRole('link', { name: /未交卷/ }).click()
   await page.waitForURL(url => url.hash.includes(`attempt=${draftId}`))
+  await page.getByRole('button', { name: '第 1 题，已作答', exact: true }).click()
   await quizRadios.first().waitFor()
   assert.equal(await quizRadios.first().isChecked(), true)
   await page.goto(historyURL)

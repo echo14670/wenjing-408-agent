@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 独立小测页（Beta §08）。
+ * 工作台中的小测页，按作答 ID 恢复草稿、成绩和复盘对话。
  *
  * 入口约定（与黄俊凡 / 龚巍斌对齐）：
  *   /#/quiz                        新建作答
@@ -13,17 +13,17 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QuizPanel from '@/components/QuizPanel.vue'
 import { useWjQuizStore } from '@/store/wjQuiz'
-import { DEFAULT_QUIZ_ID } from '@/utils/quiz'
+import { DEFAULT_QUIZ_ID, attemptSummary } from '@/utils/quiz'
 import { attemptRoute } from '@/constants/routes'
-import '@/styles/workbench.css'
 
 const route = useRoute()
 const router = useRouter()
 const quizStore = useWjQuizStore()
-const quizId = computed(() => typeof route.query.quiz === 'string' && route.query.quiz.trim()
-  ? route.query.quiz.trim() : DEFAULT_QUIZ_ID)
 const attemptId = computed(() => typeof route.query.attempt === 'string' ? route.query.attempt : '')
-const attempts = computed(() => quizStore.listAttempts(quizId.value).slice(0, 8))
+const quizId = computed(() => typeof route.query.quiz === 'string' && route.query.quiz.trim()
+  ? route.query.quiz.trim() : quizStore.getAttempt(attemptId.value)?.quizId ?? DEFAULT_QUIZ_ID)
+const attempts = computed(() => quizStore.listAttempts(quizId.value)
+  .filter(item => item.attemptId !== attemptId.value).slice(0, 8).map(attemptSummary))
 
 function onAttemptChange(id) {
   const query = { quiz: quizId.value }
@@ -33,7 +33,7 @@ function onAttemptChange(id) {
 }
 
 function openAttempt(id) {
-  void router.push(attemptRoute(id))
+  void router.push(attemptRoute(id, quizId.value))
 }
 
 function backToWorkbench() {
@@ -42,58 +42,37 @@ function backToWorkbench() {
 </script>
 
 <template>
-  <div class="quiz-page">
-    <main class="quiz-main">
-      <button type="button" class="wb-link quiz-back" @click="backToWorkbench">← 返回学习工作台</button>
-      <QuizPanel
-        :key="`${quizId}:${attemptId}`"
-        :quiz-id="quizId"
-        :attempt-id="attemptId"
-        @attempt-change="onAttemptChange"
-      />
-
+  <QuizPanel class="quiz-page" :key="quizId + ':' + attemptId" :quiz-id="quizId" :attempt-id="attemptId"
+    @attempt-change="onAttemptChange">
+    <template #navigation>
+      <nav class="quiz-back" aria-label="小测导航">
+        <RouterLink class="wb-link" :to="{ name: 'workbench', query: { view: 'quizzes' } }">← 返回题组</RouterLink>
+        <button type="button" class="wb-link" @click="backToWorkbench">返回学习工作台</button>
+      </nav>
+    </template>
+    <template #history>
       <section v-if="attempts.length" class="quiz-history">
-        <h2>本机作答记录</h2>
-        <p class="wb-note">按作答 ID 保存在当前浏览器；未交卷可继续，已交卷可查看当时的成绩。</p>
+        <h2>同题组作答记录</h2>
         <ul class="wb-records">
           <li v-for="item in attempts" :key="item.attemptId">
-            <button type="button" class="wb-record" :class="{ 'quiz-record-active': item.attemptId === attemptId }"
-              @click="openAttempt(item.attemptId)">
+            <button type="button" class="wb-record" @click="openAttempt(item.attemptId)">
               <span>
                 <strong>{{ item.title || '固定题组小测' }}</strong>
-                <small>{{ item.status }} · {{ item.detail }} · 版本 {{ item.version }} · {{ item.attemptId }}</small>
+                <small>{{ item.status }} · {{ item.detail }}</small>
               </span>
               <span aria-hidden="true">↗</span>
             </button>
           </li>
         </ul>
       </section>
-    </main>
-  </div>
+    </template>
+  </QuizPanel>
 </template>
 
 <style scoped>
-/* 不用 .wb 外壳：那套 grid 会锁死三列并占满视口，独立页用普通文档流。 */
-.quiz-page {
-  --wb-bg: #fff;
-  --wb-paper: #fff;
-  --wb-text: #202124;
-  --wb-muted: #4e5868;
-  --wb-border: #dfe4ed;
-  --wb-soft: #f1f4f9;
-  --wb-accent: #2858a0;
-  --wb-hover: #edf2fa;
-  --wb-hover-border: #a7b9d5;
-  min-height: 100vh;
-  background: var(--wb-bg);
-  color: var(--wb-text);
-  font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
-  font-size: 14px;
-}
-.quiz-main { width: min(100% - 44px, 880px); margin: 0 auto; padding: 30px 0 60px; }
-.quiz-back { margin-bottom: 14px; }
-.quiz-history { margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--wb-border); }
-.quiz-history h2 { font-size: 15px; margin-bottom: 6px; }
-.quiz-record-active { border-color: var(--wb-accent); }
-@media (max-width: 420px) { .quiz-main { width: calc(100% - 28px); padding: 20px 0 48px; } }
+.quiz-page { --wb-text: var(--wb-ink); }
+.quiz-back { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 17px; }
+.quiz-back .wb-link { font-size: 13px; }
+.quiz-history { margin-top: 23px; padding-top: 15px; border-top: 1px solid var(--wb-border); }
+.quiz-history h2 { font-size: 15px; }
 </style>

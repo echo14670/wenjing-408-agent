@@ -9,7 +9,7 @@
  * 错误由统一客户端 client.js 抛 AppError，页面负责显示可读原因并保留作答。
  */
 import { request } from './client'
-import { quizPath, quizSubmitPath } from './paths'
+import { API_PATHS, quizPath, quizSubmitPath } from './paths'
 import { normalizeQuiz, normalizeQuizResult, buildSubmitPayload } from '../utils/quiz'
 
 /** 出卷：只取作答所需字段 */
@@ -21,6 +21,28 @@ export async function fetchQuiz(quizId, opts = {}) {
     timeout: opts.timeout ?? 10000,
     signal: opts.signal
   })
+  const quiz = readQuiz(raw)
+  if (opts.version && raw?.version !== opts.version) {
+    throw {
+      kind: 'unknown',
+      code: 'QUIZ_VERSION_MISMATCH',
+      message: '无法读取原作答版本的题面',
+      detail: '本机作答已保留，请稍后重试。'
+    }
+  }
+  return quiz
+}
+
+export async function generateQuiz(subject, questionCount) {
+  const raw = await request({
+    url: API_PATHS.quizGenerate,
+    method: 'POST',
+    data: { subject, question_count: questionCount }
+  })
+  return readQuiz(raw)
+}
+
+function readQuiz(raw) {
   const quiz = normalizeQuiz(raw)
   if (!quiz) {
     throw {
@@ -28,14 +50,6 @@ export async function fetchQuiz(quizId, opts = {}) {
       code: 'QUIZ_EMPTY',
       message: '题组没有可作答的题目',
       detail: '后端返回的题组为空或缺少题干，请稍后重试。'
-    }
-  }
-  if (opts.version && raw?.version !== opts.version) {
-    throw {
-      kind: 'unknown',
-      code: 'QUIZ_VERSION_MISMATCH',
-      message: '无法读取原作答版本的题面',
-      detail: '本机作答已保留，请重试或返回后开始新的作答。'
     }
   }
   return quiz

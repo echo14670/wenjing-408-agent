@@ -40,6 +40,8 @@ class FakeLLM:
     async def stream(
         self, *, system: str, messages: list[dict[str, str]]
     ) -> AsyncIterator[str]:
+        self.system = system
+        self.messages = messages
         for part in self.stream_parts:
             yield part
         if self.interrupt_stream:
@@ -541,6 +543,59 @@ def test_direct_stream_sends_deltas_and_final_answer(chat_client, answer_text):
     assert "group_bits: 8" in final["tool_result"]
     assert "题库题干：Q001" in final["citations"]
     assert "个人资料：用户提供的个人资料切片" in final["citations"]
+
+
+def test_quiz_review_uses_graded_snapshot_and_selected_question(chat_client):
+    client, fake = chat_client
+    payload = user_variant_request("为什么组索引不是 8 位？")
+    payload["context_chunks"] = ["与本次小测无关的个人资料"]
+    payload["quiz_review"] = {
+        "quiz_id": "co-memory-01", "version": "1", "attempt_id": "review-1",
+        "question_id": "COP006", "answers": {"COP005": "A", "COP006": "B", "COP007": "B"},
+    }
+    fake.stream_parts = ["组索引是 7 位。"]
+    response = client.post("/api/chat", json=payload, headers={"Accept": "application/x-ndjson"})
+
+    assert response.status_code == 200
+    events = [json.loads(line) for line in response.iter_lines()]
+    assert events[0] == {"type": "delta", "text": "组索引是 7 位。"}
+    assert "当前题：第 2 题（COP006）" in fake.system
+    assert "本次得分：2 / 3" in fake.system
+    assert "学生选择：B；正确选项：A" in fake.system
+    assert "与本次小测无关的个人资料" not in fake.system
+    assert fake.messages[-1]["content"] == "为什么组索引不是 8 位？"
+    assert events[-1]["response"]["citations"] == ["小测题组：co-memory-01（版本 1）"]
+
+
+def test_quiz_review_rejects_a_question_outside_the_sheet(chat_client):
+    client, _ = chat_client
+    payload = user_variant_request("为什么？")
+    payload["quiz_review"] = {
+        "quiz_id": "co-memory-01", "version": "1", "attempt_id": "review-1",
+        "question_id": "DS001", "answers": {"COP005": "A", "COP006": "B", "COP007": "B"},
+    }
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "quiz_review_question"
+
+
+def test_continue_stream_uses_partial_answer_and_preserves_its_prefix(chat_client):
+    client, fake = chat_client
+    payload = user_variant_request("请解释二叉树的前序遍历")
+    prefix = "模型知识讲解：未命中题库，内容请结合教材核对。\n\n先访问根节点。"
+    payload["continue_from"] = prefix
+    suffix = "\n\n接着遍历左子树，然后遍历右子树。"
+    fake.stream_parts = [suffix]
+
+    response = client.post("/api/chat", json=payload, headers={"Accept": "application/x-ndjson"})
+
+    assert response.status_code == 200
+    delta, done = [json.loads(line) for line in response.iter_lines()]
+    assert delta == {"type": "delta", "text": suffix}
+    assert done["response"]["reply"] == prefix + suffix
+    assert fake.messages[-2] == {"role": "assistant", "content": prefix}
+    assert fake.messages[0]["content"] == payload["session_messages"][0]["content"]
+    assert "只输出" in fake.system
 
 
 def test_guided_stream_checks_answer_before_sending_chat(chat_client):

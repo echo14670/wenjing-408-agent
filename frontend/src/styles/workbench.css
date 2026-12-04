@@ -135,7 +135,6 @@
 .wb-nav-heading span { font-size: 16px; line-height: 1; }
 .wb-nav-list { display: grid; gap: 3px; }
 .wb-nav-list .wb-nav-row { min-height: 36px; font-size: 13px; }
-.wb-subject-dot { width: 8px; height: 8px; margin: 0 3px; flex-shrink: 0; border-radius: 3px; background: var(--wb-topic-ink); }
 .wb .wb-recent-row {
   display: block;
   width: 100%;
@@ -177,7 +176,8 @@
 .wb-model-dot.wb-connected { background: #527f57; }
 .wb-config-label { display: grid; min-width: 0; }
 .wb-config-label strong { font-size: 13px; font-weight: 650; }
-.wb-config-label small { overflow: hidden; color: var(--wb-muted); text-overflow: ellipsis; white-space: nowrap; }
+.wb-config-model { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wb-config-label small { min-width: 0; overflow: hidden; color: var(--wb-muted); text-overflow: ellipsis; white-space: nowrap; }
 
 .wb-header {
   grid-area: 1 / 2 / 2 / -1;
@@ -235,8 +235,8 @@
   font-size: 12px;
   font-weight: 600;
 }
-.wb .wb-link { color: var(--wb-accent); font-size: 13px; text-decoration: none; }
-.wb .wb-link:hover { text-decoration: underline; }
+:is(.wb, .quiz-page) .wb-link { color: var(--wb-accent); font-size: 13px; text-decoration: none; }
+:is(.wb, .quiz-page) .wb-link:hover { text-decoration: underline; }
 
 .wb-composer {
   display: flex;
@@ -363,7 +363,7 @@
 .wb-section-heading { display: flex; justify-content: space-between; align-items: center; }
 .wb-records, .wb-result-list, .wb-citations { margin: 11px 0 15px; padding: 0; list-style: none; }
 .wb-records { display: grid; gap: 7px; }
-.wb .wb-record, .wb-result-list button {
+:is(.wb, .quiz-page) .wb-record, .wb-result-list button {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -376,8 +376,8 @@
   background: var(--wb-paper);
   text-align: left;
 }
-.wb .wb-record:hover, .wb-result-list button:hover:not(:disabled) { border-color: var(--wb-hover-border); background: var(--wb-soft); }
-.wb a.wb-record { color: inherit; text-decoration: none; }
+:is(.wb, .quiz-page) .wb-record:hover, .wb-result-list button:hover:not(:disabled) { border-color: var(--wb-hover-border); background: var(--wb-soft); }
+:is(.wb, .quiz-page) a.wb-record { color: inherit; text-decoration: none; }
 .wb-record strong { display: block; font-size: 14px; font-weight: 620; overflow-wrap: anywhere; }
 .wb-record small, .wb-material-row small { color: var(--wb-muted); font-size: 12px; }
 .wb-record > span:last-child { color: var(--wb-accent); }
@@ -416,7 +416,7 @@
   background: var(--wb-active);
   color: var(--wb-accent);
 }
-.wb .wb-secondary, .wb .wb-primary {
+:is(.wb, .quiz-page) .wb-secondary, :is(.wb, .quiz-page) .wb-primary {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -430,10 +430,10 @@
   font-weight: 650;
   cursor: pointer;
 }
-.wb .wb-secondary:hover { background: var(--wb-soft); }
-.wb a.wb-secondary { gap: 6px; text-decoration: none; }
-.wb .wb-primary { background: var(--wb-accent); border-color: var(--wb-accent); color: white; }
-.wb .wb-primary:hover:not(:disabled) { background: var(--wb-accent-dark); }
+:is(.wb, .quiz-page) .wb-secondary:hover { background: var(--wb-soft); }
+:is(.wb, .quiz-page) a.wb-secondary { gap: 6px; text-decoration: none; }
+:is(.wb, .quiz-page) .wb-primary { background: var(--wb-accent); border-color: var(--wb-accent); color: white; }
+:is(.wb, .quiz-page) .wb-primary:hover:not(:disabled) { background: var(--wb-accent-dark); }
 .wb-source-empty .wb-secondary { min-height: 29px; font-size: 12px; }
 .wb-note { color: var(--wb-muted); font-size: 12px; }
 .wb-source-facts > div { display: flex; justify-content: space-between; gap: 9px; margin: 5px 0; font-size: 12px; }
@@ -549,9 +549,9 @@
 .wb-result-list { display: grid; gap: 7px; margin-bottom: 0; }
 .wb-result-list small { display: block; color: var(--wb-muted); font-size: 11px; }
 .wb-result-list button > span:first-child { overflow-wrap: anywhere; }
-.wb .wb-notice { padding: 8px 11px; border-radius: 7px; background: var(--wb-soft); color: var(--wb-muted); font-size: 13px; }
-.wb .wb-warning { background: #f7eee2; color: #714627; }
-.wb .wb-notice .wb-link { margin-left: 7px; }
+:is(.wb, .quiz-page) .wb-notice { padding: 8px 11px; border-radius: 7px; background: var(--wb-soft); color: var(--wb-muted); font-size: 13px; }
+:is(.wb, .quiz-page) .wb-warning { background: #f7eee2; color: #714627; }
+:is(.wb, .quiz-page) .wb-notice .wb-link { margin-left: 7px; }
 .wb-session-composer { border-top: 1px solid var(--wb-border); padding: 4px 0 12px; background: var(--wb-bg); }
 .wb-session-composer-top { display: flex; justify-content: flex-end; padding: 2px 1px 5px; }
 .wb-session-composer-top .wb-link { font-size: 12px; min-height: 23px; }
@@ -603,10 +603,6 @@
 .wb-i-panel::before { inset: 2px 0 1px; border: 1.4px solid currentColor; border-radius: 2px; }
 .wb-i-panel::after { height: 10px; left: 4px; top: 3px; border-left: 1.4px solid currentColor; }
 .wb-i-panel-right::after { left: auto; right: 4px; }
-.wb-i-home::before { inset: 6px 3px 1px; border: 1.4px solid currentColor; border-top: 0; border-radius: 0 0 2px 2px; }
-.wb-i-home::after { width: 8px; height: 8px; top: 2px; left: 3.5px; transform: rotate(45deg); border: solid currentColor; border-width: 1.4px 0 0 1.4px; }
-.wb-i-clock::before { inset: 1px; border: 1.4px solid currentColor; border-radius: 50%; }
-.wb-i-clock::after { width: 4px; height: 5px; top: 4px; left: 7px; border: solid currentColor; border-width: 0 0 1.4px 1.4px; }
 .wb-i-file::before { inset: 1px 2px; border: 1.4px solid currentColor; border-radius: 2px; }
 .wb-i-file::after { width: 5px; height: 4px; left: 5px; top: 6px; border: solid currentColor; border-width: 1.3px 0 1.3px; }
 .wb-i-chat::before { inset: 2px 1px 3px; border: 1.4px solid currentColor; border-radius: 3px; }

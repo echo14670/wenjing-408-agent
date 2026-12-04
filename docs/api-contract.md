@@ -11,6 +11,7 @@
 | `/api/upload` | POST | 提取含文字层的 PDF 等资料文本，按页或文件返回失败信息 |
 | `/api/recommend` | POST | 同考点推荐已实现，待录入 Apifox |
 | `/api/question/{question_id}` | GET | C 包待实现，按稳定题号获取题目详情 |
+| `/api/quiz/generate` | POST | 按学科从已核验题库生成小测快照 |
 | `/api/quiz/{quiz_id}` | GET | 小测出卷（题组 co-memory-01，作答字段不含答案） |
 | `/api/quiz/{quiz_id}/submit` | POST | 小测交卷判分（按版本判分，返回总分与逐题结果） |
 | `/api/model-config` | POST/GET | 旧版 Web 本地模型配置（公开部署默认不启用） |
@@ -247,6 +248,16 @@
 - 必须选完三题才交卷；缺题、额外题号、非法选项、版本不匹配返回 400（`detail.code` 区分 `missing_answers`/`unknown_question`/`invalid_option`/`version_mismatch`）。
 - 同一个版本使用固定的题面和判分依据，同版本同选项重试分数一致。
 - 准备新版本时，在 [题组目录](../backend/data/quiz_catalog.json) 的 `versions` 下追加复核后的快照，再更新 `current_version`。快照含题干、选项、答案、解析和来源，随仓库和部署产物交付。保留已有版本，以便旧答卷继续交卷。
+
+### 按科组卷
+
+`POST /api/quiz/generate` 接受 `subject`（`ds`、`co`、`os`、`cn`）和 `question_count`（3 或 5）。从已核验单选题中抽取互不重复的题目，返回 201 和现有出卷结构。生成快照写入 `GENERATED_QUIZ_DIR`，交卷和恢复都按出卷时的版本读取。容器默认把快照放在题库数据卷下。
+
+### 交卷后问 AI
+
+在 `POST /api/chat` 中传入可选的 `quiz_review`，含 `quiz_id`、`version`、`attempt_id`、当前 `question_id` 和完整 `answers`。后端按快照重新校验作答，提供本次分数、正确选项和解析。题组外题号返回 400 `quiz_review_question`。历史消息由浏览器按作答 ID 保存并随请求发送。
+
+`continue_from` 可随同原对话发送，内容为已生成的回复。流式增量发送后续文字，结束响应返回拼接后的完整回复。
 
 ## 统一错误结构
 

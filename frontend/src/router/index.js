@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { PATH } from '@/constants/routes'
 
 const home = { name: 'workbench', query: {} }
+const workbench = () => import('../views/WorkbenchView.vue')
 
 function sessionRedirect({ query: { sid, q, mode, practice } }) {
   return { name: 'workbench', query: { sid, q, mode, practice } }
@@ -11,14 +12,14 @@ const routes = [
   {
     path: PATH.entry,
     name: 'workbench',
-    component: () => import('../views/WorkbenchView.vue'),
+    component: workbench,
     meta: { title: '学习工作台' }
   },
   {
     path: PATH.quiz,
     name: 'quiz',
-    component: () => import('../views/QuizView.vue'),
-    meta: { title: '三题小测' }
+    component: workbench,
+    meta: { title: '小测练习' }
   },
   { path: PATH.history, redirect: { name: 'workbench', query: { view: 'history' } } },
   { path: PATH.materials, redirect: { name: 'workbench', query: { view: 'materials' } } },

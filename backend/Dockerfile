@@ -14,6 +14,7 @@ ARG BUILD_COMMIT=
 RUN printf '%s\n' "$BUILD_COMMIT" > .build-commit
 
 ENV PORT=8000
+ENV GENERATED_QUIZ_DIR=/app/data/.generated-quizzes
 EXPOSE 8000
 
 # 健康检查读 $PORT，避免端口迁移后 HEALTHCHECK 仍打旧端口

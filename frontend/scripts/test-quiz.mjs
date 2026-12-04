@@ -82,10 +82,15 @@ try {
   const saved = store.getAttempt(a1.attemptId)
   check('3c 交卷后状态与分数写入', saved.status === 'submitted' && saved.score === 2 && saved.total === 3)
   check('3d 交卷后选项不再改动', store.saveAnswer(a1.attemptId, 'COP005', 'B') === false && saved.answers.COP005 === 'A')
+  const review = [{ id: 'quiz-turn-1', role: 'user', content: '为什么组索引是 7 位？', questionId: 'COP006' }]
+  check('交卷后记录小测追问', store.saveReviewMessages(a1.attemptId, review))
   setActivePinia(createPinia())
   const reloaded = useWjQuizStore()
   check('3e 刷新后按 ID 恢复成绩', reloaded.getAttempt(a1.attemptId)?.result?.score === 2)
   const a2 = reloaded.createAttempt({ quizId: q.quizId, version: q.version, title: q.title, questionCount: 3 })
+  check('刷新后恢复同一作答的追问', reloaded.getAttempt(a1.attemptId).reviewMessages[0]?.content === review[0].content)
+  check('重做一套的草稿没有旧追问且不能保存追问', a2.reviewMessages.length === 0 &&
+    !reloaded.saveReviewMessages(a2.attemptId, review))
   check('3f 重做生成新 ID', a2.attemptId !== a1.attemptId)
   check('3g 旧成绩仍可查看', reloaded.getAttempt(a1.attemptId)?.status === 'submitted')
   check('3h 两次作答都能列出', reloaded.listAttempts('co-memory-01').length === 2)
