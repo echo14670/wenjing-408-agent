@@ -1,0 +1,7 @@
+{
+  "version": "v0.2.0-beta.1-acceptance.20261204",
+  "commit": "573e7be65113cbaefd14d5111b49005a77ec5ba3",
+  "edition": "workbench-windows",
+  "questions": 85,
+  "questionBankSha256": "41d42ff3d8228673b9f1aa4daa4c28e63f4f24f181cae57895c8070de69e3bd3"
+}

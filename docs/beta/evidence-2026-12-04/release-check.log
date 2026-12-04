@@ -1,0 +1,42 @@
+站点：http://127.0.0.1:5196｜档位：release｜期望提交：573e7be65113cbaefd14d5111b49005a77ec5ba3
+✅ health: questions=85 skipped=[] llm_configured=True llm_model=beta-mock
+✅ 部署提交号: 后端镜像 573e7be65113cbaefd14d5111b49005a77ec5ba3｜期望 573e7be65113cbaefd14d5111b49005a77ec5ba3
+✅ 页面 /: HTTP 200
+✅ 页面 /workbench: HTTP 200
+✅ 页面 /practice: HTTP 200
+✅ 页面 /materials: HTTP 200
+✅ 题目详情: question_id=COP006 选项数=4
+✅ 同考点推荐: HTTP 200 候选=3
+✅ 题号变体·原始题干: 预期 original 实际 original
+✅ 题号变体·第N题前缀: 预期 original 实际 original
+✅ 题号变体·前置空行: 预期 original 实际 original
+✅ 题号变体·数字点号: 预期 original 实际 original
+✅ 题号变体·括号题号: 预期 original 实际 original
+✅ 题号变体·中文题号: 预期 original 实际 original
+✅ 题号变体·单位空格: 预期 original 实际 original
+✅ 题号变体·改块大小: 预期 similar/miss 实际 similar
+✅ 流式协议: delta=3 done=True 总=2.42s｜首末事件间隔 2.13s，具备逐段到达迹象
+✅ 小测接口: 题组 co-memory-01，版本 1，三道题
+
+| 检查项 | 结果 | 证据 |
+| --- | --- | --- |
+| health | ✅ | questions=85 skipped=[] llm_configured=True llm_model=beta-mock |
+| 部署提交号 | ✅ | 后端镜像 573e7be65113cbaefd14d5111b49005a77ec5ba3｜期望 573e7be65113cbaefd14d5111b49005a77ec5ba3 |
+| 页面 / | ✅ | HTTP 200 |
+| 页面 /workbench | ✅ | HTTP 200 |
+| 页面 /practice | ✅ | HTTP 200 |
+| 页面 /materials | ✅ | HTTP 200 |
+| 题目详情 | ✅ | question_id=COP006 选项数=4 |
+| 同考点推荐 | ✅ | HTTP 200 候选=3 |
+| 题号变体·原始题干 | ✅ | 预期 original 实际 original |
+| 题号变体·第N题前缀 | ✅ | 预期 original 实际 original |
+| 题号变体·前置空行 | ✅ | 预期 original 实际 original |
+| 题号变体·数字点号 | ✅ | 预期 original 实际 original |
+| 题号变体·括号题号 | ✅ | 预期 original 实际 original |
+| 题号变体·中文题号 | ✅ | 预期 original 实际 original |
+| 题号变体·单位空格 | ✅ | 预期 original 实际 original |
+| 题号变体·改块大小 | ✅ | 预期 similar/miss 实际 similar |
+| 流式协议 | ✅ | delta=3 done=True 总=2.42s｜首末事件间隔 2.13s，具备逐段到达迹象 |
+| 小测接口 | ✅ | 题组 co-memory-01，版本 1，三道题 |
+
+合计 18 项：通过 18、跳过 0、失败 0

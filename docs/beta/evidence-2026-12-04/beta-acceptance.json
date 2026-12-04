@@ -1,0 +1,83 @@
+{
+  "base": "http://127.0.0.1:5196",
+  "total": 15,
+  "passed": 15,
+  "failed": 0,
+  "checks": [
+    {
+      "preset": "health",
+      "status": "pass",
+      "detail": "{\"status\": \"ok\", \"build_commit\": \"573e7be65113cbaefd14d5111b49005a77ec5ba3\", \"llm_configured\": true, \"llm_model\": \"beta-mock\", \"llm\": {\"configured\": true, \"model\": \"beta-mock\"}, \"questions\": 85, \"by_subject\": {\"数据结构\": 21, \"计算机组成原理\": 21, \"操作系统\": 22, \"计算机网络\": 21}, \"by_review_state\": {\"verified\": 85}, \"skipped\": [], \"tokenizer\": \"jieba\", \"indexed\": 85}"
+    },
+    {
+      "preset": "question_detail",
+      "status": "pass",
+      "detail": "HTTP 200"
+    },
+    {
+      "preset": "search_exact",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_prefix_12_dot",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_prefix_parenthesized",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_prefix_chinese_number",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_prefix_standard",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_newline",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_unit_space",
+      "status": "pass",
+      "detail": "预期 original；实际 original"
+    },
+    {
+      "preset": "search_changed_parameter",
+      "status": "pass",
+      "detail": "预期 similar/miss；实际 similar"
+    },
+    {
+      "preset": "recommend",
+      "status": "pass",
+      "detail": "HTTP 200 candidates=['COP005', 'COP007', 'COP008']"
+    },
+    {
+      "preset": "quiz_sheet",
+      "status": "pass",
+      "detail": "HTTP 200 questions=['COP005', 'COP006', 'COP007']"
+    },
+    {
+      "preset": "quiz_score",
+      "status": "pass",
+      "detail": "HTTP 200 score=2/3 correct=['COP005', 'COP007']"
+    },
+    {
+      "preset": "quiz_retry_deterministic",
+      "status": "pass",
+      "detail": "HTTP 200 score=2/3"
+    },
+    {
+      "preset": "quiz_missing_rejected",
+      "status": "pass",
+      "detail": "HTTP 400 code=missing_answers"
+    }
+  ]
+}
