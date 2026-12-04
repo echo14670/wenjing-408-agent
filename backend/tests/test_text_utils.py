@@ -57,6 +57,7 @@ def test_question_reference_inside_stem_is_preserved():
     [
         ("第十二题：缓存容量为 32 KiB。", "缓存容量为 32KiB。"),
         ("12. 某 Cache 的容量为 32\tKB。", "某 Cache 的容量为 32KB。"),
+        ("12: 某 Cache 的容量为 32KB。", "某 Cache 的容量为 32KB。"),
         ("（12）若有四路组\n相联，则求组索引？", "若有四路组相联，则求组索引？"),
         ("缓存命中一次耗时 0.25 ns。", "缓存命中一次耗时 0.25ns。"),
     ],
@@ -67,7 +68,10 @@ def test_identity_ignores_copy_formatting(copied, original):
 
 @pytest.mark.parametrize(
     "stem",
-    ["12.5ns 的访问延迟", "第十二题 的参数", "(12) × 4 的值", "12.5 小时后"],
+    [
+        "12.5ns 的访问延迟", "第十二题 的参数", "(12) × 4 的值",
+        "12.5 小时后", "12:34 到达的进程", "2：3 的压缩比",
+    ],
 )
 def test_identity_preserves_numbers_that_are_not_question_labels(stem):
     assert text_utils.normalize_identity(stem) == stem

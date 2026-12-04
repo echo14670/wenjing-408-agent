@@ -32,7 +32,8 @@ _EXPLICIT_QUESTION_NO_RE = re.compile(
 )
 _NUMBERED_QUESTION_NO_RE = re.compile(
     r"^\s*(?:[（(]\s*\d{1,3}\s*[）)]|[【\[]\s*\d{1,3}\s*[】\]]|"
-    r"\d{1,3}(?:[.．](?!\d)|[、:：)）]))\s*(?=\w)"
+    # 点号和冒号后紧跟数字时，可能是小数、时间或比例。
+    r"\d{1,3}(?:[.．:：](?!\d)|[、)）]))\s*(?=\w)"
 )
 # 罗马数字保留为召回提示，严格身份比较只接受明确的数字题号。
 _LEADING_ROMAN_NO_RE = re.compile(r"^\s*[\[(]?\s*[ivx]{1,3}[.、:)\]]\s*")
