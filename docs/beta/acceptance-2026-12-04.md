@@ -1,12 +1,12 @@
-# 问径 408 · Beta 最终候选独立验收
+# 问径 408 · Beta 候选基线独立验收
 
 > 验收人：沈雷（Beta-10）
 >
 > 验收日期：2026-12-04
 >
-> 代码基线：`main@573e7be65113cbaefd14d5111b49005a77ec5ba3`
+> 代码基线：`main@573e7be65113cbaefd14d5111b49005a77ec5ba3`（合并 PR #58 后、PR #59 合并前）
 >
-> 结论：**本地主候选和同提交 Windows 包通过；公开站尚未部署，因此最终发布验收仍不能签收。**
+> 结论：**该基线的本地候选和同提交 Windows 包通过。验收时公开站仍运行旧版本，正式 Beta 发布仍待验收。**
 
 ## 一、收尾任务核查
 
@@ -21,8 +21,8 @@
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |
-| 最新 main 后端 pytest | **254 passed** | [backend-pytest.log](evidence-2026-12-04/backend-pytest.log) |
-| 最新 main 前端默认测试 | **328 条断言通过，0 失败** | [frontend-tests.log](evidence-2026-12-04/frontend-tests.log) |
+| 基线后端 pytest | **254 passed** | [backend-pytest.log](evidence-2026-12-04/backend-pytest.log) |
+| 基线前端默认测试 | **328 条断言通过，0 失败** | [frontend-tests.log](evidence-2026-12-04/frontend-tests.log) |
 | 生产构建 | 成功，236 modules，主资源 `index-CwVLTWO_.js` | [frontend-build.log](evidence-2026-12-04/frontend-build.log) |
 | Beta API 验收 | **15/15 通过** | [beta-acceptance.json](evidence-2026-12-04/beta-acceptance.json) |
 | 本地候选发布档 | **18/18 通过** | [release-check.log](evidence-2026-12-04/release-check.log) |
@@ -31,7 +31,7 @@
 
 ## 三、浏览器主流程
 
-最新 main 与同提交 Windows 包均通过：
+该基线的本地候选与同提交 Windows 包均通过：
 
 - Edge、Chromium 直接讲解中途停止，已生成文字保留，迟到内容不写入，输入栏恢复。
 - 引导模式等待中可停止；375 px 无横向滚动。
@@ -75,7 +75,7 @@ PR #55 在 `25a7eea` 使用 `glm-5.3-flash`、`thinking=enabled`、`reasoning_ef
 
 ## 六、发布阻塞
 
-公开站当前仍是 11 月 20 日旧构建：
+本轮验收时，公开站仍是 11 月 20 日旧构建：
 
 - 题库仍为 81 题，不是 85 题。
 - `/api/quiz/co-memory-01` 返回 404。
@@ -83,13 +83,13 @@ PR #55 在 `25a7eea` 使用 `glm-5.3-flash`、`thinking=enabled`、`reasoning_ef
 - 数字点号、括号题号、中文题号和单位空格仍被线上旧代码判为 `similar`。
 - 模型仍为 `Qwen/Qwen2.5-7B-Instruct`，不是本轮 GLM 验收口径。
 
-GitHub Release 最新仍为 `v0.2.0-alpha.2`，没有官方 `v0.2.0-beta.1` tag、Release 或 Windows 资产。PR #59 的扩展小测复盘仍开放，若要纳入同一候选需先明确范围并重新验收。
+本轮验收时，GitHub Release 最新为 `v0.2.0-alpha.2`，官方 `v0.2.0-beta.1` tag、Release 和 Windows 资产待发布。PR #59 后续已合入 `main@e62f666`，加入答疑续写及扩展小测复盘。本文的原始日志和 Windows 包只对应 `573e7be`，后续变更需用正式候选提交重新验收。
 
 ## 七、验收结论
 
 - **代码收尾：通过。**
 - **同提交 Windows 包：通过。**
-- **公开站：未部署，不能通过。**
+- **公开站：验收时仍运行旧版本，发布档未通过。**
 - **正式 Beta Release：未冻结，不能签收。**
 
-林子涵完成 `573e7be` 的公开站部署、官方 Windows 资产和回滚记录后，应使用同一发布档与真实 GLM 再做一次公开环境复测。
+确定正式 Beta 发布提交后，从同一提交构建公开站和官方 Windows 包，并记录回滚方式。再用发布档和正式模型配置复测公开环境，补齐 PR #59 等后续纳入的功能。
