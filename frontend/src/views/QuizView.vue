@@ -12,6 +12,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QuizPanel from '@/components/QuizPanel.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import { useWjQuizStore } from '@/store/wjQuiz'
 import { DEFAULT_QUIZ_ID, attemptSummary } from '@/utils/quiz'
 import { attemptRoute } from '@/constants/routes'
@@ -67,8 +68,12 @@ const parentRoute = computed(() => {
     :attempt-id="attemptId" :focus-question="focusQuestion" @attempt-change="onAttemptChange" @variant="startVariant">
     <template #navigation>
       <nav class="quiz-back" aria-label="小测导航">
-        <RouterLink v-if="parentRoute" class="wb-link" :to="parentRoute">← 返回原题和作答</RouterLink>
-        <RouterLink class="wb-link" :to="{ name: 'workbench', query: { view: 'quizzes' } }">← 返回题组</RouterLink>
+        <RouterLink v-if="parentRoute" class="wb-link" :to="parentRoute">
+          <UiIcon name="arrow-left" :size="13" /> 返回原题和作答
+        </RouterLink>
+        <RouterLink class="wb-link" :to="{ name: 'workbench', query: { view: 'quizzes' } }">
+          <UiIcon name="arrow-left" :size="13" /> 返回题组
+        </RouterLink>
         <button type="button" class="wb-link" @click="backToWorkbench">返回学习工作台</button>
       </nav>
     </template>
@@ -94,7 +99,7 @@ const parentRoute = computed(() => {
 <style scoped>
 .quiz-page { --wb-text: var(--wb-ink); }
 .quiz-back { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 17px; }
-.quiz-back .wb-link { font-size: 13px; }
+.quiz-back .wb-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 .quiz-history { margin-top: 23px; padding-top: 15px; border-top: 1px solid var(--wb-border); }
 .quiz-history h2 { font-size: 15px; }
 </style>

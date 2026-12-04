@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import { sendChat } from '@/api/endpoints'
 import { fetchQuizSolution, generateQuizVariant } from '@/api/quiz'
 import { errorText } from '@/api/errors'
@@ -80,6 +81,7 @@ function requestVariant() {
     <div class="quiz-help-actions">
       <template v-if="!submitted">
         <button class="wb-secondary" type="button" :disabled="!!busy" @click="requestHint">
+          <UiIcon name="chat" :size="14" />
           {{ busy === 'hint' ? '正在生成提示…' : '让 AI 给提示' }}
         </button>
         <button class="wb-link" type="button" :disabled="!!busy" :aria-expanded="disclosure" @click="toggleSolution">
@@ -87,6 +89,7 @@ function requestVariant() {
         </button>
       </template>
       <button class="wb-secondary" type="button" :disabled="!!busy" @click="requestVariant">
+        <UiIcon name="spark" :size="14" />
         {{ busy === 'variant' ? '正在生成并复核…' : '练一道同考点变式' }}
       </button>
     </div>
@@ -103,5 +106,6 @@ function requestVariant() {
 <style scoped>
 .quiz-help { display: grid; gap: 8px; }
 .quiz-help-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.quiz-help-actions .wb-secondary { gap: 6px; }
 .quiz-help-content { padding: 10px 12px; border-radius: 7px; background: var(--wb-soft); }
 </style>
