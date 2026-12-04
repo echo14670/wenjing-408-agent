@@ -1,0 +1,969 @@
+{
+  "reviewer_role": "Codex 协助独立复核，评审人签收以 GitHub 记录为准",
+  "date": "2026-12-03",
+  "reviewed_pr_head": "b6f4846147224e536158a4a7aa6f35c354fbd207",
+  "bank_version": "1.2-alpha",
+  "bank_sha256": "51b709f2a07c61770ee7f6469cdefd1f671cc964ff905a82671804664105c107",
+  "scope": 30,
+  "summary": {
+    "pass": 30,
+    "explanation_revision": 0,
+    "answer_error": 0,
+    "invalid_question": 0
+  },
+  "cases": [
+    {
+      "independent_answer": "A",
+      "working": "1 GiB=2^30 字节；64 KiB/64 B=1024 行，偏移6、行索引10、Tag14。",
+      "metrics": {
+        "address_bits": 30,
+        "offset_bits": 6,
+        "index_bits": 10,
+        "tag_bits": 14
+      },
+      "conclusion": "pass",
+      "question_id": "COP005",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "411c6a5a2c6340d7e55235bfe7d5673f1d0a4f3e85525839ca490f6a21c47dcf",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理》第3版·Cache 映射知识点，换参数）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "32 KiB/64 B/4=128 组；偏移6、组索引7、Tag=32-6-7=19。",
+      "metrics": {
+        "groups": 128,
+        "fields": [
+          6,
+          7,
+          19
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "COP006",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "482c0022e76440ddc9cddb55c1b64b34cb4da8534f572b3d9666577fa299e779",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理（第3版）》Cache 组相联映射知识点，参数自拟）"
+    },
+    {
+      "independent_answer": "B",
+      "working": "串行访问未命中需1+100周期，加权平均为6周期。",
+      "metrics": {
+        "average_cycles": 6.000000000000001
+      },
+      "conclusion": "pass",
+      "question_id": "COP007",
+      "bank_answer": "B",
+      "review_state": "verified",
+      "question_sha256": "9e2e6903dd677a8a6c6fa4fe1f16a921ac4c1bc361577f25b45f48244f966353",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理》第3版·Cache 性能知识点，换参数）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "逐项计算Need，再枚举24个进程序列；首个可满足者只能是P0，A序列安全。",
+      "metrics": {
+        "need": [
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            2,
+            0,
+            1
+          ],
+          [
+            1,
+            1,
+            1
+          ]
+        ],
+        "safe_sequences": [
+          [
+            "P0",
+            "P1",
+            "P2",
+            "P3"
+          ],
+          [
+            "P0",
+            "P1",
+            "P3",
+            "P2"
+          ],
+          [
+            "P0",
+            "P3",
+            "P1",
+            "P2"
+          ],
+          [
+            "P0",
+            "P3",
+            "P2",
+            "P1"
+          ]
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "OS008",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "a988a6fa3e8654ef3e5329ee59017a9b70260e22e0b0ce0eecd71bde5fb53bb1",
+      "source_ref_as_declared": "原创（按汤小丹《计算机操作系统》第4版银行家算法知识点自行命制，资源数/进程数/矩阵全部重新设计）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "模拟题干 14 次访问，FIFO 缺页 9 次。",
+      "metrics": {
+        "faults": 9,
+        "trace": [
+          {
+            "page": 5,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5
+            ]
+          },
+          {
+            "page": 4,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5,
+              4
+            ]
+          },
+          {
+            "page": 1,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5,
+              4,
+              1
+            ]
+          },
+          {
+            "page": 6,
+            "fault": true,
+            "evicted": 5,
+            "resident": [
+              4,
+              1,
+              6
+            ]
+          },
+          {
+            "page": 3,
+            "fault": true,
+            "evicted": 4,
+            "resident": [
+              1,
+              6,
+              3
+            ]
+          },
+          {
+            "page": 1,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              1,
+              6,
+              3
+            ]
+          },
+          {
+            "page": 3,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              1,
+              6,
+              3
+            ]
+          },
+          {
+            "page": 4,
+            "fault": true,
+            "evicted": 1,
+            "resident": [
+              6,
+              3,
+              4
+            ]
+          },
+          {
+            "page": 6,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              6,
+              3,
+              4
+            ]
+          },
+          {
+            "page": 1,
+            "fault": true,
+            "evicted": 6,
+            "resident": [
+              3,
+              4,
+              1
+            ]
+          },
+          {
+            "page": 4,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              3,
+              4,
+              1
+            ]
+          },
+          {
+            "page": 2,
+            "fault": true,
+            "evicted": 3,
+            "resident": [
+              4,
+              1,
+              2
+            ]
+          },
+          {
+            "page": 1,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              1,
+              2
+            ]
+          },
+          {
+            "page": 6,
+            "fault": true,
+            "evicted": 4,
+            "resident": [
+              1,
+              2,
+              6
+            ]
+          }
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "OS009",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "540b90eeb59e6d33cefe33e5e9e3c4a130fbc661f4905ecf8c2dbb848e92bfbf",
+      "source_ref_as_declared": "自拟（FIFO 页面置换，与 OS009 / OS010 / OS021 共用一组自拟访问序列）"
+    },
+    {
+      "independent_answer": "B",
+      "working": "模拟题干 14 次访问，LRU 缺页 10 次。",
+      "metrics": {
+        "faults": 10,
+        "trace": [
+          {
+            "page": 5,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5
+            ]
+          },
+          {
+            "page": 4,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5,
+              4
+            ]
+          },
+          {
+            "page": 1,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5,
+              4,
+              1
+            ]
+          },
+          {
+            "page": 6,
+            "fault": true,
+            "evicted": 5,
+            "resident": [
+              4,
+              1,
+              6
+            ]
+          },
+          {
+            "page": 3,
+            "fault": true,
+            "evicted": 4,
+            "resident": [
+              1,
+              6,
+              3
+            ]
+          },
+          {
+            "page": 1,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              1,
+              6,
+              3
+            ]
+          },
+          {
+            "page": 3,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              1,
+              6,
+              3
+            ]
+          },
+          {
+            "page": 4,
+            "fault": true,
+            "evicted": 6,
+            "resident": [
+              1,
+              3,
+              4
+            ]
+          },
+          {
+            "page": 6,
+            "fault": true,
+            "evicted": 1,
+            "resident": [
+              3,
+              4,
+              6
+            ]
+          },
+          {
+            "page": 1,
+            "fault": true,
+            "evicted": 3,
+            "resident": [
+              4,
+              6,
+              1
+            ]
+          },
+          {
+            "page": 4,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              6,
+              1
+            ]
+          },
+          {
+            "page": 2,
+            "fault": true,
+            "evicted": 6,
+            "resident": [
+              4,
+              1,
+              2
+            ]
+          },
+          {
+            "page": 1,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              1,
+              2
+            ]
+          },
+          {
+            "page": 6,
+            "fault": true,
+            "evicted": 4,
+            "resident": [
+              1,
+              2,
+              6
+            ]
+          }
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "OS010",
+      "bank_answer": "B",
+      "review_state": "verified",
+      "question_sha256": "c211f371898cc5f812b44e99ee00c9b05c56d28e0834412fde3d03c6fef42f3c",
+      "source_ref_as_declared": "自拟（LRU 页面置换，与 OS009 / OS010 / OS021 共用一组自拟访问序列）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "模拟题干 14 次访问，OPT 缺页 7 次。",
+      "metrics": {
+        "faults": 7,
+        "trace": [
+          {
+            "page": 5,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5
+            ]
+          },
+          {
+            "page": 4,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5,
+              4
+            ]
+          },
+          {
+            "page": 1,
+            "fault": true,
+            "evicted": null,
+            "resident": [
+              5,
+              4,
+              1
+            ]
+          },
+          {
+            "page": 6,
+            "fault": true,
+            "evicted": 5,
+            "resident": [
+              4,
+              1,
+              6
+            ]
+          },
+          {
+            "page": 3,
+            "fault": true,
+            "evicted": 6,
+            "resident": [
+              4,
+              1,
+              3
+            ]
+          },
+          {
+            "page": 1,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              1,
+              3
+            ]
+          },
+          {
+            "page": 3,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              1,
+              3
+            ]
+          },
+          {
+            "page": 4,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              1,
+              3
+            ]
+          },
+          {
+            "page": 6,
+            "fault": true,
+            "evicted": 3,
+            "resident": [
+              4,
+              1,
+              6
+            ]
+          },
+          {
+            "page": 1,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              1,
+              6
+            ]
+          },
+          {
+            "page": 4,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              4,
+              1,
+              6
+            ]
+          },
+          {
+            "page": 2,
+            "fault": true,
+            "evicted": 4,
+            "resident": [
+              1,
+              6,
+              2
+            ]
+          },
+          {
+            "page": 1,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              1,
+              6,
+              2
+            ]
+          },
+          {
+            "page": 6,
+            "fault": false,
+            "evicted": null,
+            "resident": [
+              1,
+              6,
+              2
+            ]
+          }
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "OS021",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "f9cee0bb9a450ce46fa71a07915bcaa052ddab06bd63926b12db6e48a5182ed0",
+      "source_ref_as_declared": "自拟（OPT 页面置换，与 OS009 / OS010 / OS021 共用一组自拟访问序列）"
+    },
+    {
+      "independent_answer": "B",
+      "working": "补4零后做多项式异或长除法，余数1111；拼接发送帧后余数为0。",
+      "metrics": {
+        "crc": "1111"
+      },
+      "conclusion": "pass",
+      "question_id": "NET006",
+      "bank_answer": "B",
+      "review_state": "verified",
+      "question_sha256": "2e212c6ee14f1b797984bdf1a63ed576d3ff698b127eab42cf8dcb6abfa260d0",
+      "source_ref_as_declared": "原创（按谢希仁《计算机网络》第8版 CRC 知识点命制，数据与生成多项式全新选取）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "4个等长子网需借2位；/26共64地址，普通子网可用62主机。",
+      "metrics": {
+        "usable_hosts": 62
+      },
+      "conclusion": "pass",
+      "question_id": "NET007",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "e6dd712c47b42b31787683d1c99cf6db36109470365160cac9424c9a3cb59361",
+      "source_ref_as_declared": "自拟（按谢希仁《计算机网络》第8版·子网划分知识点，换数据）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "两个对齐且连续的/24合并为172.16.14.0/23。",
+      "metrics": {
+        "aggregate": "172.16.14.0/23"
+      },
+      "conclusion": "pass",
+      "question_id": "NET008",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "bae64da0779716ea3ad767a2edfd0e6008ee8965ae38185e1453e19418e23d77",
+      "source_ref_as_declared": "自拟（按谢希仁《计算机网络》第8版·CIDR 知识点，换数据）"
+    },
+    {
+      "independent_answer": "与综合题答案一致",
+      "working": "A/B/C分别/23、/24、/25；B网络18.0、广播18.255、可用18.1—18.254。",
+      "metrics": {
+        "allocations": [
+          "200.10.16.0/23",
+          "200.10.18.0/24",
+          "200.10.19.0/25"
+        ],
+        "B_broadcast": "200.10.18.255",
+        "B_first": "200.10.18.1",
+        "B_last": "200.10.18.254"
+      },
+      "conclusion": "pass",
+      "question_id": "NET020",
+      "bank_answer": "（1）A 部门需 2⁹=512 ≥ 500+2 个地址，子网掩码 255.255.254.0（/23）；B 部门需 2⁸=256 ≥ 250+2，掩码 255.255.255.0（/24）；C 部门需 2⁷=128 ≥ 120+2，掩码 255.255.255.128（/25）。\n（2）地址块 200.10.16.0/20 覆盖 200.10.16.0~200.10.31.255。A 子网取 200.10.16.0/23（200.10.16.0~200.10.17.255）；B 子网取其后 200.10.18.0/24：网络地址 200.10.18.0，广播地址 200.10.18.255，可用地址范围 200.10.18.1~200.10.18.254。",
+      "review_state": "verified",
+      "question_sha256": "6698fef981951bfa7f744b71fb09e898f2c4ca3dd22267136338dcff9186f2fb",
+      "source_ref_as_declared": "自拟（按谢希仁《计算机网络》第8版·CIDR/子网划分知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "循环执行 floor(log2 n)+1 次，最紧上界为 O(log₂ n)。",
+      "metrics": {
+        "1": 1,
+        "2": 2,
+        "4": 3,
+        "8": 4,
+        "16": 5
+      },
+      "conclusion": "pass",
+      "question_id": "DS001",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "3740670dc94936934b13e30c8d9a66fe02f059b28a410c29c518fc830f01e6ce",
+      "source_ref_as_declared": "自拟（按严蔚敏《数据结构（C语言版）》第1章算法分析知识点）"
+    },
+    {
+      "independent_answer": "B",
+      "working": "哈夫曼合并代价5+10+17=32，即WPL。",
+      "metrics": {
+        "merge_costs": [
+          5,
+          10,
+          17
+        ],
+        "WPL": 32
+      },
+      "conclusion": "pass",
+      "question_id": "DS010",
+      "bank_answer": "B",
+      "review_state": "verified",
+      "question_sha256": "4253d2d05fc5e7454bdbbba1a05e523a4bd8c98594c3cf97c02bcdfbfa27d8ca",
+      "source_ref_as_declared": "自拟（按严蔚敏《数据结构（C语言版）》第6章哈夫曼知识点，换数据）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "79 依次探测 2、3、4，共 3 次；平均探测次数为 2.0。",
+      "metrics": {
+        "slots": [
+          null,
+          45,
+          34,
+          12,
+          79,
+          null,
+          null,
+          null,
+          null,
+          null,
+          32
+        ],
+        "successful_probes": [
+          1,
+          1,
+          2,
+          3,
+          3
+        ],
+        "ASL": 2.0
+      },
+      "conclusion": "pass",
+      "question_id": "DS016",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "128c459ac92cbd2c6a95c15eaa0bba3457dcefe4bb452408dd17e79886530768",
+      "source_ref_as_declared": "自拟（按严蔚敏《数据结构（C语言版）》第9章散列知识点，换关键字序列）"
+    },
+    {
+      "independent_answer": "与综合题答案一致",
+      "working": "地址字段5/8/19；块号0,1,0,2,1,0，组号同序，无替换，命中3次/50%。",
+      "metrics": {
+        "fields": [
+          5,
+          8,
+          19
+        ],
+        "blocks": [
+          0,
+          1,
+          0,
+          2,
+          1,
+          0
+        ],
+        "hits": 3,
+        "hit_rate": 0.5
+      },
+      "conclusion": "pass",
+      "question_id": "COP020",
+      "bank_answer": "（1）块内偏移 5 位、组索引 8 位、标记 19 位。计算：块大小 32 B → 偏移 log₂32=5 位；行数 = 16 KB/32 B = 512；组数 = 512/2 = 256 = 2⁸ → 组索引 8 位；标记 = 32-5-8 = 19 位。\n（2）地址 0、32、0、64、32、0 对应字块号 0、1、0、2、1、0（块号=地址/32），映射组号依次为 0、1、0、2、1、0。2 路组相联每组可容纳 2 个块。访问过程：块0（组0）未命中→装入；块1（组1）未命中→装入；块0（组0）命中；块2（组2）未命中→装入；块1（组1）命中；块0（组0）命中。共 6 次访问，命中 3 次，命中率 50%。",
+      "review_state": "verified",
+      "question_sha256": "e4831a63fd487a5ccca3c4527a08ffbaa9b96041955f75f200ac09c3d411c852",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理》第3版·组相联 Cache 知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "按4096做整除与取模，页号5、页内偏移0xF40。",
+      "metrics": {
+        "page": 5,
+        "offset": "0xf40"
+      },
+      "conclusion": "pass",
+      "question_id": "OS011",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "59bb971fe63cba8d32a4a5a60a2789b6387d4dd97dd1d2cb84f4e628f17fd8c9",
+      "source_ref_as_declared": "自拟（按汤小丹《计算机操作系统》第4版·分页存储管理知识点，换地址）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "对含表尾追加的 n+1 个插入位置求平均，结果为 n/2。",
+      "metrics": {
+        "n": 8,
+        "moves": [
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        "average": 4.0
+      },
+      "conclusion": "pass",
+      "question_id": "DS002",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "6f2b0e043a77e67c2e6be01245f06aeee7a3a0c2ca6c8bc9da42e8d5af49b236",
+      "source_ref_as_declared": "自拟（按严蔚敏《数据结构（C语言版）》第2章顺序表知识点）"
+    },
+    {
+      "independent_answer": "C",
+      "working": "按顺序压栈并贪心弹出所需元素，只有C无法实现。",
+      "metrics": {
+        "A_to_D_possible": [
+          true,
+          true,
+          false,
+          true
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "DS004",
+      "bank_answer": "C",
+      "review_state": "verified",
+      "question_sha256": "3762ff2344aa0365b5a070a477570415740aea4a74f1923a0ee166a747ebcfd5",
+      "source_ref_as_declared": "自拟（按严蔚敏《数据结构（C语言版）》第3章栈知识点，经典出栈序列判定题型）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "按题目1起始、next[1]=0的经典未优化next定义，逐前缀枚举真前后缀。",
+      "metrics": {
+        "next": [
+          0,
+          1,
+          1,
+          2,
+          3
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "DS006",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "5c14caecf7b4c17fb5affdad09d5f4e8688e18be423e4e7109d74f05bc22d60e",
+      "source_ref_as_declared": "自拟（按严蔚敏《数据结构（C语言版）》第4章串·KMP知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "8位补码最小-2^7=-128、最大2^7-1=127。",
+      "metrics": {
+        "range": [
+          -128,
+          127
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "COP001",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "ed696214ace72130a8b9b7a863ee1efcdbc44d9ae01ee7633ab95cf3c69e70e1",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理》第3版·数据表示知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "10000010二进制为130，减去题面给定偏置127，实际指数3。",
+      "metrics": {
+        "exponent": 3
+      },
+      "conclusion": "pass",
+      "question_id": "COP003",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "528f1f2de63b872ef763606269fdeff99f976b2239fd9c71bc5827d8904b482c",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理》第3版·IEEE754 知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "15 条三地址指令占用 15 个前缀。剩余一个前缀扩展为 64 个编码，至少留一个供一地址指令。",
+      "metrics": {
+        "free_three_address_prefixes": 1,
+        "two_address_limit": 63
+      },
+      "conclusion": "pass",
+      "question_id": "COP009",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "833ccb25abc945445384deae035c610ebbfa95a17eb1a0cdcf3ba078d0f67e3a",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理》第3版·指令格式知识点，换参数）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "同时到达时按2、3、6、8执行，完成时刻2、5、11、19，平均周转9.25分钟。",
+      "metrics": {
+        "completion": [
+          2,
+          5,
+          11,
+          19
+        ],
+        "average": 9.25
+      },
+      "conclusion": "pass",
+      "question_id": "OS004",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "e69135b6fcbb49ebee708b63b973b15e7994a8c0822a66287491eb16e08aab8b",
+      "source_ref_as_declared": "自拟（按汤小丹《计算机操作系统》第4版·调度算法知识点，换数据）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "互斥信号量初值1，进入临界区前wait/P取得许可，退出时post/V释放。",
+      "metrics": {
+        "entry_operation": "P(mutex)"
+      },
+      "conclusion": "pass",
+      "question_id": "OS006",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "779be5f1cd605b6afff822c522ab76240a6fda0c9b1f637595e3f47064bea29d",
+      "source_ref_as_declared": "自拟（按汤小丹《计算机操作系统》第4版·信号量知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "30dB转线性信噪比1000，容量约29901.68bit/s，即约30kbps。",
+      "metrics": {
+        "capacity_bps": 29901.67877650798
+      },
+      "conclusion": "pass",
+      "question_id": "NET002",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "25f031262e6e08e93f81a8907925976d470f9c8643d4344e7be3296ed0a6d396",
+      "source_ref_as_declared": "自拟（按谢希仁《计算机网络》第8版·物理层信道容量知识点，换参数）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "按RFC9293普通三次握手，服务器响应客户SYN时发送SYN与ACK标志。",
+      "metrics": {
+        "flags": [
+          "SYN",
+          "ACK"
+        ]
+      },
+      "conclusion": "pass",
+      "question_id": "NET011",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "ceed0d7fb295a55ccb52ac67defb003555cf8d0de4c11c60e3fe1034cd5ffdcb",
+      "source_ref_as_declared": "自拟（按谢希仁《计算机网络》第8版·TCP 连接管理知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "层序编号 51 到 100 均无左孩子，共 50 个叶结点。",
+      "metrics": {
+        "value": 50
+      },
+      "conclusion": "pass",
+      "question_id": "DS021",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "c50ec209823ae71062810a494768b04e8407f3d37da7376f69abcddf7d8e71b6",
+      "source_ref_as_declared": "自拟（按严蔚敏《数据结构（C语言版）》第6章完全二叉树结点计数知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "64 MiB 有 2²⁶ 个字节地址，需要 26 位。",
+      "metrics": {
+        "value": 26
+      },
+      "conclusion": "pass",
+      "question_id": "COP021",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "34d2e7185e830a089f89830260fb41e1dbf7e9ab910806417d6a06a64a41ceca",
+      "source_ref_as_declared": "自拟（按唐朔飞《计算机组成原理》第3版·存储器地址空间知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "4 KiB 页可容纳 2¹² 个字节，偏移字段需要 12 位。",
+      "metrics": {
+        "value": 12
+      },
+      "conclusion": "pass",
+      "question_id": "OS022",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "8fa89cd6566fd361ed6168313014536d67db5b73020b32509f96199649d46752",
+      "source_ref_as_declared": "自拟（按汤小丹《计算机操作系统》第4版·分页地址结构知识点）"
+    },
+    {
+      "independent_answer": "A",
+      "working": "前缀 /26，共 64 个地址，扣除网络号和广播地址后为 62 个。",
+      "metrics": {
+        "value": 62
+      },
+      "conclusion": "pass",
+      "question_id": "NET021",
+      "bank_answer": "A",
+      "review_state": "verified",
+      "question_sha256": "67aba7fe56aae190dc2fe7ff36296ca86cf278745c29533972df32cd06d3a2a8",
+      "source_ref_as_declared": "自拟（按谢希仁《计算机网络》第8版·子网划分与可用主机数知识点）"
+    }
+  ],
+  "limitations": [
+    "复算覆盖 30 道题，四科逐题审阅结果见独立复核报告",
+    "题源核对限于列明出处，题库题目的授权有待原始凭证"
+  ]
+}

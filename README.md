@@ -81,8 +81,8 @@ copy .env.example .env                             # 按需修改阈值，.env �
 | `python tools/convert_questions.py convert 源文件.json data/questions.json` | 源表转标准题库（中英列名自动映射） |
 | `python tools/calibrate_threshold.py data/questions.json --report ../docs/threshold-calibration.md` | 阈值校准（输出安全区间） |
 
-- `data/questions.json`：正式题库 81 题（v1.1，林明亮交付）
-- `docs/questions.json`：题库 v1.1 原始交付归档（81 题，含核验与推荐题组记录）
+- `backend/data/questions.json`：当前运行题库 85 题（由 `backend/data/source-bank.json` 生成）
+- `docs/questions.json`：同一批 85 题的归档产物
 - `data/questions.sample.json`：16 题回归基线（含已核验的 Cache 基准题 Q001）
 
 三态判定口径与阈值调优见 [docs/question-bank-design.md](docs/question-bank-design.md)，

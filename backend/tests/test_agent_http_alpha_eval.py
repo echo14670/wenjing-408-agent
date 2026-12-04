@@ -10,7 +10,7 @@ from tools import agent_http_alpha_eval
 BASE_URL = "http://local-agent.test"
 READY_HEALTH = {
     "status": "ok",
-    "questions": 81,
+    "questions": 85,
     "skipped": [],
     "llm_configured": True,
     "llm_model": "deepseek-flash",
@@ -44,7 +44,7 @@ def run_evaluation(monkeypatch, capsys, health, chat=None, preflight_only=False)
 def test_preflight_blocks_when_model_readiness_is_absent_or_false(
     monkeypatch, capsys, model_fields
 ):
-    health = {"status": "ok", "questions": 81, "skipped": [], **model_fields}
+    health = {"status": "ok", "questions": 85, "skipped": [], **model_fields}
     exit_code, report, chat_requests = run_evaluation(
         monkeypatch, capsys, health, preflight_only=True
     )

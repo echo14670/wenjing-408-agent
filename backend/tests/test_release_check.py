@@ -24,7 +24,7 @@ def release_cli(monkeypatch):
         monkeypatch.setattr(sys, "argv", ["release_check.py", "--profile", "release", *args])
         monkeypatch.setattr(Checker, "get_json", lambda self, path: {
             "status": "ok",
-            "questions": 81,
+            "questions": 85,
             "skipped": [],
             "llm_configured": True,
             "llm_model": "Qwen/Qwen2.5-7B-Instruct",

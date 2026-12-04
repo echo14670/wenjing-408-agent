@@ -10,7 +10,7 @@
 
 用法：
     python3 scripts/release_check.py --expect-model Qwen/Qwen2.5-7B-Instruct \
-        --expect-questions 81
+        --expect-questions 85
 
     # 发包前自检（小测 404 判失败）
     python3 scripts/release_check.py --profile release --expect-commit "$CANDIDATE_SHA"
@@ -300,7 +300,7 @@ def main() -> int:
                         help="baseline=基线自检（小测 404 跳过）；release=发包自检（小测 404 判失败）")
     parser.add_argument("--expect-commit", default="", help="候选提交号（7 至 40 位），与目标站点的后端镜像比对")
     parser.add_argument("--expect-model", default="Qwen/Qwen2.5-7B-Instruct", help="期望的 llm_model")
-    parser.add_argument("--expect-questions", type=int, default=81, help="期望题数")
+    parser.add_argument("--expect-questions", type=int, default=85, help="期望题数")
     parser.add_argument("--webroot", default="", help="服务器静态目录（可选，仅服务器可跑）")
     parser.add_argument("--package", default="", help="Windows ZIP 路径（可选）")
     parser.add_argument("--expect-sha256", default="", help="发布包期望 SHA-256（可选）")
