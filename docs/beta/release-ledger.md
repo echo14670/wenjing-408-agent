@@ -1,31 +1,55 @@
 # β 冲刺 · 发布台账（v0.2.0-beta.1）
 
-> 负责人：林子涵（β-09 发布候选、部署与回滚）｜最后更新：2026-11-22
+> 负责人：林子涵（β-09 发布候选、部署与回滚）｜最后更新：2026-12-04
 >
 > 口径：**已开发 / 已提交 / 已合并 / 已上线 / 已验证**分开记录，不把"合并"写成"上线"。
 > 包与凭据：本文件不含任何密钥；模型 Key 仅存服务器 `/opt/wenjing/backend.env`（权限 600）。
 
 ---
 
-## Beta 候选打包与复验
+## v0.2.0-beta.1 正式发布（2026-12-04）
 
-锁定用于上线和现场演示的同一个 Git 提交后，从仓库根目录构建 Windows ZIP。构建脚本只取该提交的运行文件，并打包生产构建后的前端。ZIP 中的 VERSION.json 和本机服务的 /api/health 都能核对提交号，启动所需的 Python 版本与模型配置见包内 README.md。
+| 项 | 值 |
+| --- | --- |
+| 候选提交（冻结） | **`27c78b2d3e38f5b36fff08fd3bfabf77a4069801`**（`main`，2026-12-04 20:38，PR #62） |
+| 公开站 | **已部署该提交**，2026-12-04 21:23（`release-20261204-212340.txt`） |
+| `build_commit` | `/api/health` 返回 `27c78b2d3e38f5b36fff08fd3bfabf77a4069801` |
+| 题库 | 85 题（数据结构 21 / 计组 21 / 操作系统 22 / 网络 21），`verified=85`、`skipped=[]`、`indexed=85` |
+| 公开站模型 | **`Qwen/Qwen2.5-7B-Instruct`**（SiliconFlow）—— **本轮公开发布口径** |
+| Windows 包 | `wenjing-408-agent-v0.2.0-beta.1-windows.zip`，1 279 898 字节 |
+| 包 SHA-256 | `ee452f21d3002b2811e55716f018e70644081621223283cb2337bb731c2a9c70` |
+| 前端静态资源 | 与 Windows 包内置 `frontend/dist` **同一份产物**：`index.html` SHA-256 `873e25ca1603c72c4b2a603b9d30ca1ba653750485c061245403B35ED73CB46A`，65 个资源 |
+| 回滚点 | 镜像 `wenjing-backend:backup-20261204-212340`（= `9e9793a`）+ 静态 `/opt/backup-web-20261204-212340.tgz` 与 `/opt/backup-web-20261204-213506.tgz` |
 
-```powershell
-python scripts/package_windows.py --ref <候选完整提交号> --version v0.2.0-beta.1 --output-dir <输出目录>
-```
+### 模型口径说明
 
-在全新目录解压并用 start-wenjing.cmd 启动后，按 VERSION.json 中的提交号和题数执行正式发布自检。公开站发布时，对公开地址用同样的参数检查，并核对实际运行的模型。
+公开站按 PM 决定继续使用 `Qwen/Qwen2.5-7B-Instruct`。仓库里的 `glm-5.3-flash`（thinking=enabled / reasoning_effort=low）对照证据来自 PR #55，**仅作为同配置对照，不是本次公开发布模型**。因此发布自检统一以 `--expect-model Qwen/Qwen2.5-7B-Instruct` 执行，不把"模型不是 GLM 口径"记作缺陷。
 
-```powershell
-python scripts/beta_acceptance.py --base http://127.0.0.1:4184 --expect-questions <题数>
-python scripts/release_check.py --base http://127.0.0.1:4184 --profile release --expect-commit <候选完整提交号> --expect-questions <题数> --expect-model <实测模型> --package <ZIP路径> --expect-sha256 <构建输出的SHA-256>
-```
+### 发布自检结果（2026-12-04，绑 `27c78b2`）
 
-发布档同时核对完整题干、三种常见题号、单位空格和实际改参后的检索结果。候选构建、公开站地址、实跑模型和回滚点在正式发布时登记到本台账。以下保留 11 月 22 日的验证记录。
+| 检查 | 结果 |
+| --- | --- |
+| `release_check.py --profile release`（公开站 + 包） | **20/20 通过**，含部署提交号、7 种题号变体、小测题组、静态目录、包 SHA-256 |
+| `beta_acceptance.py --expect-questions 85` | **15/15 通过** |
+| 小测判分 A/B/B | **2/3**（COP005 正确、COP007 正确、COP006 错） |
+| 真实模型（Qwen2.5-7B-Instruct，经 nginx 流式） | HTTP 200，0.69–0.72s，**25 个 `delta` + `done`**，命中率公式回答正确 |
+| 引导模式不泄底 | HTTP 200，返回安全引导语（41 字符），未给最终答案 |
+| 条件不足追问 | HTTP 200，指出"缺少 Cache 容量"，不伪造数值 |
+| 页面路由 | `/`、`/workbench`、`/practice`、`/materials`、`/quiz` 均 200 |
 
+### 前端产物同源说明
 
-## 一、版本与基线
+公开站静态资源直接使用 Windows 包内的 `frontend/dist`，而不是 Docker 内另构建的一份。原因：`@vitejs/plugin-vue` 的 scoped-CSS `data-v-*` 由构建目录绝对路径派生，Docker（`/app`）与打包临时目录会得到不同 scope ID，导致 chunk 文件名不同（内容仅此一处差异，已逐字节比对 65 个资源）。统一用同一份 `dist` 后，公开站与试用包可逐字节对照。
+
+### 验收口径（重要，如实记录）
+
+- 沈雷《Beta 最终候选独立验收》（2026-12-04）的代码基线是 **`573e7be`**（12:36，PR #58 合并点），其证据覆盖该提交的本地候选与同提交 Windows 包。
+- 本轮按 PM 决定发布 **最新 `main`（`27c78b2`）**，该提交在 `573e7be` 之后又合入 #59/#60/#61/#62（小测变式与复盘、UI 改版、最终审计修复）。
+- 因此 **`27c78b2` 的独立验收签署仍待补**：本次仅完成发布方自检（20/20 + 15/15 + 真实模型链路）。补验通过前，本发布记为"已上线、待独立验收"。
+
+---
+
+## 一、版本与基线（历史：2026-11-22 基线）
 
 | 项 | 值 |
 | --- | --- |
@@ -101,19 +125,24 @@ cd /opt/wenjing/app2
 
 ---
 
-## 四、发布检查流程（β 发包时执行）
+## 四、发布检查流程（发包时执行）
 
 ```bash
-# 1) 对尚未带镜像版本信息的历史基线做功能自检
-python3 scripts/release_check.py --base http://127.0.0.1 \
-  --expect-model Qwen/Qwen2.5-7B-Instruct --expect-questions 81
+# 1) 冻结候选后，从仓库根目录打包 Windows ZIP（需 Node/npm）
+python scripts/package_windows.py --ref <候选完整提交号> --version v0.2.0-beta.1 --output-dir <输出目录>
 
-# 2) 发包前设置 CANDIDATE_SHA，再核对目标站点的后端镜像和小测响应
-python3 scripts/release_check.py --profile release --expect-commit "$CANDIDATE_SHA"
+# 2) 部署公开站（写入 build_commit），并把包内 dist 同步到静态目录保证同源
+cd /opt/wenjing/app2 && ./scripts/deploy.sh --frontend
+#   （若需与 Windows 包逐字节一致，解压包内 frontend/dist 覆盖 /var/www/wenjing）
 
-# 3) 干净目录下载包 → 校验 SHA-256 → 启动 → 跑主流程（Windows 包本轮暂缓）
+# 3) 发包档自检（公开站 + 静态目录 + 包）
+python3 scripts/release_check.py --base http://127.0.0.1 --profile release \
+  --expect-commit <候选完整提交号> --expect-questions 85 \
+  --expect-model Qwen/Qwen2.5-7B-Instruct \
+  --webroot /var/www/wenjing --package <ZIP路径> --expect-sha256 <ZIP SHA-256>
+python3 scripts/beta_acceptance.py --base http://127.0.0.1 --expect-questions 85
 
-# 4) 记录/回填本台账：commit、镜像 tag、资源哈希、题库与模型、回滚点、遗留
+# 4) 回填本台账：commit、镜像 tag、资源哈希、题库与模型、回滚点、遗留
 ```
 
 **档位差异**
@@ -123,7 +152,7 @@ python3 scripts/release_check.py --profile release --expect-commit "$CANDIDATE_S
 | `baseline`（默认） | ⏭ 跳过 | 阶段性基线自检，不阻塞 |
 | `release` | ❌ 失败 | 发包前自检，必须三题小测已上线 |
 
-**提交号核对**通过目标站点的 `/api/health` 读取正在运行的后端镜像提交号 `build_commit`。候选部署需用新版 `deploy.sh` 构建镜像；非 Git 目录部署时，`--commit` 填完整提交号。发包档要求 `--expect-commit`，实际版本缺失或不匹配判失败。前端版本继续按台账核对静态资源哈希。
+**提交号核对**通过目标站点的 `/api/health` 读取正在运行的后端镜像提交号 `build_commit`。候选部署需用新版 `deploy.sh` 构建镜像；非 Git 目录部署时，`--commit` 填完整提交号。发包档要求 `--expect-commit`，实际版本缺失或不匹配判失败。前端版本按 `index.html` SHA-256 与包内 `frontend/dist` 对照。
 
 **小测响应**在返回 200 时检查 JSON 题组 ID、版本和三道题的题干、题号与选项。
 
@@ -141,6 +170,7 @@ python3 scripts/release_check.py --profile release --expect-commit "$CANDIDATE_S
 | 2026-11-20 | alpha.2 发布（前序） | `f9ef33d` | 已发布（Release） |
 | 2026-11-22 | β 基线部署 | `9e9793a` | 已上线，自检通过 |
 | 2026-11-23 | 按 PR #43 评审意见修订检查脚本 | — | 提交号核对/小测档位/流式口径已改 |
+| **2026-12-04** | **`v0.2.0-beta.1` 候选冻结并部署公开站** | **`27c78b2`** | **已上线；release 档 20/20、Beta API 15/15、真实 Qwen 链路通过；独立验收签署待补** |
 
 ---
 
