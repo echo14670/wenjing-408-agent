@@ -3,14 +3,15 @@
  * 小测作答面板（Beta §08 · 王翔鹏）。
  *
  * 职责边界：
- *   - 出卷、判分都走真实接口；前端不算分、不保存标准答案；
+ *   - 出卷、判分都走真实接口，前端不算分；
  *   - 本机只存 attempt_id / 题组版本 / 所选项 / 判分结果；
  *   - 刷新续答、重做、旧成绩查看都按 attempt_id 还原；
  *   - 页面外壳与入口由黄俊凡接工作台，本组件只接受 props 并回传 attempt 变化。
  */
 import AppBadge from '@/components/common/AppBadge.vue'
+import QuizQuestionHelp from '@/components/QuizQuestionHelp.vue'
 import QuizReviewChat from '@/components/QuizReviewChat.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { fetchQuiz, submitQuiz } from '@/api/quiz'
 import { useWjQuizStore } from '@/store/wjQuiz'
 import { errorText } from '@/api/errors'
@@ -24,10 +25,11 @@ const props = defineProps({
   quizId: { type: String, default: 'co-memory-01' },
   /** 从学习记录或 URL 传入：打开原草稿或固定成绩 */
   attemptId: { type: String, default: '' },
+  focusQuestion: { type: String, default: '' },
   /** 嵌入工作台时不需要外层大标题 */
   embedded: { type: Boolean, default: false }
 })
-const emit = defineEmits(['attempt-change', 'submitted'])
+const emit = defineEmits(['attempt-change', 'submitted', 'variant'])
 
 const quizStore = useWjQuizStore()
 const quiz = ref(null)
@@ -44,6 +46,8 @@ const answers = computed(() => attempt.value?.answers ?? {})
 const answeredCount = computed(() => questions.value.filter(q => answers.value[q.questionId]).length)
 const isSubmitted = computed(() => attempt.value?.status === ATTEMPT_STATUS.submitted)
 const result = computed(() => attempt.value?.result ?? null)
+const scoreRate = computed(() => result.value?.total ? Math.round(result.value.score / result.value.total * 100) : 0)
+const ringCircumference = 2 * Math.PI * 30
 const currentQuestion = computed(() => questions.value[questionIndex.value])
 const grades = computed(() => new Map((result.value?.results ?? []).map(item => [item.questionId, item])))
 const currentResult = computed(() => grades.value.get(currentQuestion.value?.questionId))
@@ -92,7 +96,10 @@ async function init(attemptId = props.attemptId) {
     emit('attempt-change', attempt.value.attemptId)
     phase.value = isSubmitted.value ? 'result' : 'answering'
     const firstUnanswered = questions.value.findIndex(item => !answers.value[item.questionId])
-    questionIndex.value = isSubmitted.value ? firstMissedQuestion() : Math.max(0, firstUnanswered)
+    const focused = wanted ? questions.value.findIndex(item => item.questionId === props.focusQuestion) : -1
+    questionIndex.value = focused >= 0
+      ? focused
+      : isSubmitted.value ? firstMissedQuestion() : Math.max(0, firstUnanswered)
   } catch (err) {
     if (seq !== requestSeq) return
     loadError.value = err
@@ -135,6 +142,10 @@ function redo() {
   void init('')
 }
 
+function openVariant(paper) {
+  emit('variant', paper, currentQuestion.value.questionId)
+}
+
 function firstMissedQuestion() {
   return Math.max(0, questions.value.findIndex(item => grades.value.get(item.questionId)?.isCorrect === false))
 }
@@ -157,6 +168,7 @@ function showQuestion(index) {
 }
 
 watch(() => [props.quizId, props.attemptId], () => { void init() })
+onBeforeUnmount(() => { requestSeq += 1 })
 init()
 </script>
 
@@ -168,12 +180,8 @@ init()
       <header v-if="!embedded" class="quiz-head">
         <div>
           <h1>{{ quiz?.title || '小测练习' }}{{ quiz && !quiz.title.endsWith('小测') ? '小测' : '' }}</h1>
-          <p v-if="phase === 'result' && result" class="quiz-score" role="status">
-            本次得分 <strong>{{ result.score }} / {{ result.total }}</strong>
-          </p>
         </div>
-        <button v-if="phase === 'result'" type="button" class="wb-secondary" @click="redo">重做一套</button>
-        <AppBadge v-else-if="attempt" tone="blue">未交卷</AppBadge>
+        <AppBadge v-if="attempt && !isSubmitted" tone="blue">未交卷</AppBadge>
       </header>
 
       <p v-if="phase === 'loading'" class="wb-notice" role="status">正在读取题组…</p>
@@ -186,6 +194,23 @@ init()
       </div>
 
       <template v-else-if="quiz">
+        <div v-if="phase === 'result' && result" class="quiz-score-card" role="status">
+          <div class="quiz-score-ring" aria-hidden="true">
+            <svg width="74" height="74" viewBox="0 0 74 74">
+              <circle cx="37" cy="37" r="30" fill="none" stroke="var(--wb-border)" stroke-width="6" />
+              <circle v-if="scoreRate > 0" cx="37" cy="37" r="30" fill="none" stroke="var(--wb-accent)"
+                stroke-width="6" stroke-linecap="round" :stroke-dasharray="ringCircumference"
+                :stroke-dashoffset="ringCircumference * (1 - scoreRate / 100)" transform="rotate(-90 37 37)" />
+            </svg>
+            <span>{{ scoreRate }}%</span>
+          </div>
+          <div class="quiz-score-copy">
+            <p class="quiz-score">本次得分 <strong>{{ result.score }} / {{ result.total }}</strong></p>
+            <p class="wb-note">可切换题号查看解析，或在下方请 AI 复盘当前题。</p>
+          </div>
+          <button type="button" class="wb-primary" @click="redo">重做一套</button>
+        </div>
+
         <div class="quiz-progress">
           <span v-if="!result" role="status">已答 {{ answeredCount }} / {{ questions.length }} 题</span>
           <div class="quiz-steps" role="group" aria-label="小测题号">
@@ -194,7 +219,8 @@ init()
               :aria-current="questionIndex === index ? 'step' : undefined"
               :aria-label="questionLabel(item.questionId, index)"
               @click="showQuestion(index)">
-              第 {{ index + 1 }} 题
+              <span class="quiz-step-num" aria-hidden="true">{{ index + 1 }}</span>
+              <span>第 {{ index + 1 }} 题</span>
               <span v-if="grades.has(item.questionId)" class="quiz-step-result"
                 :class="{ 'quiz-step-result-wrong': !grades.get(item.questionId).isCorrect }">
                 <span aria-hidden="true">{{ grades.get(item.questionId).isCorrect ? '✓' : '×' }}</span>
@@ -239,6 +265,9 @@ init()
             </details>
           </template>
           <p v-if="currentQuestion.sourceRef" class="quiz-source">来源 · {{ currentQuestion.sourceRef }}</p>
+          <QuizQuestionHelp v-if="phase === 'answering' || phase === 'result'" :quiz="quiz"
+            :question="currentQuestion" :selection="answers[currentQuestion.questionId]"
+            :submitted="isSubmitted" @variant="openVariant" />
         </article>
 
         <div v-if="submitError" class="wb-notice wb-warning" role="alert">
@@ -265,6 +294,15 @@ init()
 .quiz { max-width: 860px; }
 .quiz-head { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .quiz-head h1 { margin: 4px 0 0; font-size: 25px; }
+.quiz-score-card {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 16px;
+  padding: 12px 16px; border: 1px solid var(--wb-border); border-radius: 12px; background: var(--wb-paper);
+}
+.quiz-score-ring {
+  display: grid; flex: 0 0 auto; place-items: center; font-size: 13px; font-weight: 700; color: var(--wb-accent);
+}
+.quiz-score-ring > * { grid-area: 1 / 1; }
+.quiz-score-copy { flex: 1 1 170px; }
 .quiz-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 12px; font-size: 13px; color: var(--wb-muted); }
 .quiz-steps, .quiz-pagination { display: flex; flex-wrap: wrap; gap: 8px; }
 .quiz-steps button {
@@ -273,6 +311,10 @@ init()
 }
 .quiz-steps .quiz-step-done { background: var(--wb-soft); }
 .quiz-steps button[aria-current="step"] { border-color: var(--wb-accent); background: var(--wb-active); font-weight: 650; }
+.quiz-step-num {
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--wb-soft); color: var(--wb-accent); font-size: 11px; font-weight: 700;
+}
 .quiz-step-result { color: #386948; font-size: 12px; }
 .quiz-step-result-wrong { color: #8a482a; }
 .quiz-question .wb-question-head h2 { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.6; }

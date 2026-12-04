@@ -4,11 +4,16 @@ import { useRoute, useRouter } from 'vue-router'
 import MarkdownExport from '@/components/MarkdownExport.vue'
 import WorkbenchBackup from '@/components/WorkbenchBackup.vue'
 import WorkbenchComposer from '@/components/WorkbenchComposer.vue'
-import WorkbenchNavIcon from '@/components/WorkbenchNavIcon.vue'
-import QuizLibrary from '@/components/QuizLibrary.vue'
 import ModelConfigDialog from '@/components/layout/ModelConfigDialog.vue'
 import QuestionShareButton from '@/components/QuestionShareButton.vue'
 import LearningHistory from '@/components/LearningHistory.vue'
+import QuizLibrary from '@/components/QuizLibrary.vue'
+import WenjingLogo from '@/components/ui/WenjingLogo.vue'
+import SubjectIcon from '@/components/ui/SubjectIcon.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
+import FloatingNavDock from '@/components/ui/FloatingNavDock.vue'
+import CalculationVisual from '@/components/ui/CalculationVisual.vue'
+import SourceTrustBar from '@/components/ui/SourceTrustBar.vue'
 import { healthState, refreshHealth } from '@/api/health'
 import { refreshModelProfiles, selectedModel } from '@/api/modelConfig'
 import { errorText } from '@/api/errors'
@@ -23,16 +28,16 @@ import { useSessionStore } from '@/store/session'
 import { useWjHistoryStore } from '@/store/wjHistory'
 import { useWjMaterialsStore } from '@/store/wjMaterials'
 import { renderRich } from '@/utils/md'
-import { DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE, quizSubjectId } from '@/utils/quiz'
+import { ATTEMPT_STATUS, DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE, quizSubjectId } from '@/utils/quiz'
 import '@/styles/workbench.css'
 
 const QuizView = defineAsyncComponent(() => import('@/views/QuizView.vue'))
 
 const subjects = [
-  { key: 'ds', name: '数据结构', mark: '数', topics: '线性表 · 树与图 · 排序', example: '二叉树的层序遍历是怎么做的？', search: '二叉树 层序遍历' },
-  { key: 'co', name: '计算机组成原理', mark: '组', topics: '数据表示 · Cache · 指令', example: '什么是 Cache？', search: 'Cache 命中率' },
-  { key: 'os', name: '操作系统', mark: '操', topics: '进程线程 · 内存 · 文件系统', example: '进程和线程有什么区别？', search: '进程调度' },
-  { key: 'cn', name: '计算机网络', mark: '网', topics: '网络分层 · TCP · 路由', example: '为什么 TCP 建立连接要三次握手？', search: 'TCP 三次握手' }
+  { key: 'ds', name: '数据结构', mark: '数', topics: '线性表 · 树与图 · 排序查找', example: '二叉树的层序遍历是怎么做的？', search: '二叉树 层序遍历' },
+  { key: 'co', name: '计算机组成原理', mark: '组', topics: '数据表示 · Cache · 指令流水', example: '什么是 Cache 组相联映射？', search: 'Cache 组相联' },
+  { key: 'os', name: '操作系统', mark: '操', topics: '进程调度 · 内存分页 · 文件系统', example: '进程和线程有什么区别？', search: '进程调度' },
+  { key: 'cn', name: '计算机网络', mark: '网', topics: '体系结构 · TCP 拥塞 · 路由协议', example: '为什么 TCP 建立连接要三次握手？', search: 'TCP 三次握手' }
 ]
 
 const route = useRoute()
@@ -41,8 +46,8 @@ const session = useSessionStore()
 const flow = useAnswerFlow({ streamReplies: true })
 const { replyDraft } = flow
 const history = useWjHistoryStore()
-const quizEntry = attemptRoute('', DEFAULT_QUIZ_ID)
 const quizStore = useWjQuizStore()
+const quizEntry = attemptRoute('', DEFAULT_QUIZ_ID)
 const materials = useWjMaterialsStore()
 const materialLibrary = useMaterialsStore()
 const draft = ref('')
@@ -56,7 +61,7 @@ const importText = ref('')
 watch(() => materials.pendingImport?.extractedText, text => {
   importText.value = text ?? ''
 }, { immediate: true })
-const mobileNav = window.matchMedia('(max-width: 800px)')
+const mobileNav = window.matchMedia('(max-width: 820px)')
 const isMobileNav = ref(mobileNav.matches)
 const navOpen = ref(false)
 const navCollapsed = ref(false)
@@ -64,7 +69,6 @@ const showSubjects = ref(true)
 const openArchives = ref({})
 const expandedArchives = ref({})
 const sourcesOpen = ref(false)
-const composerOpen = ref(true)
 const showModelConfig = ref(false)
 const routeNotice = ref('')
 const switching = ref(false)
@@ -91,7 +95,16 @@ const subject = computed(() => {
   const name = session.result?.workspaceSubject || session.question?.subject
   return subjects.find(item => item.name === name)
 })
+const quizLibraryEntry = computed(() => ({
+  name: 'workbench',
+  query: { view: 'quizzes', ...(subject.value && { subject: subject.value.key }) }
+}))
+const quizVariantEntry = computed(() => ({
+  ...quizLibraryEntry.value,
+  query: { ...quizLibraryEntry.value.query, guide: 'variant' }
+}))
 const inSession = computed(() => page.value === 'home' && session.status !== 'idle' && Boolean(session.rawInput))
+const isSplitQuestionMode = computed(() => inSession.value && Boolean(question.value))
 const sessionIntent = computed(() => {
   if (!session.result) return intent.value
   return session.result.workspaceIntent || 'search'
@@ -115,10 +128,37 @@ const filteredHistory = computed(() => historyFilter.value
   ? archiveRecords.value[historyFilter.value] ?? [] : historyRecords.value)
 const scopedRecent = computed(() => recent.value.filter(record =>
   !subject.value || record.result?.workspaceSubject === subject.value.name || record.result?.question?.subject === subject.value.name))
-const scopeLabel = computed(() => subject.value?.name || '全部学科')
-const exampleSubject = computed(() => subject.value || subjects[1])
+const exampleSubject = computed(() => subject.value || subjects[0])
 const question = computed(() => session.question)
 const questionOptions = computed(() => question.value?.options ?? [])
+
+// Subject distribution metrics for Home cards & History dashboard
+const subjectStats = computed(() => {
+  const total = historyRecords.value.length
+  return subjects.map(s => {
+    const count = archiveRecords.value[s.key]?.length ?? 0
+    const share = total > 0 ? Math.round((count / total) * 100) : 0
+    return {
+      ...s,
+      count,
+      share,
+      barWidth: share
+    }
+  })
+})
+
+const historySummary = computed(() => {
+  const total = historyRecords.value.length
+  const quizAttempts = quizStore.listAttempts()
+  const completedQuizzes = quizAttempts.filter(a => a.status === ATTEMPT_STATUS.submitted)
+  const activeSubjects = subjectStats.value.filter(s => s.count > 0).length
+  return {
+    total,
+    completedQuizzes: completedQuizzes.length,
+    activeSubjects
+  }
+})
+
 let optionSelectionBefore = ''
 let optionTouchStarted = null
 
@@ -129,7 +169,6 @@ function rememberOptionSelection(event) {
 
 function preserveOptionSelection(event) {
   if (event.detail === 0 || event.target instanceof HTMLInputElement) return
-  // 移动端长按释放时，浏览器可能同时发出 click。
   if (optionTouchStarted !== null && event.timeStamp - optionTouchStarted >= 500) {
     event.preventDefault()
     return
@@ -151,15 +190,19 @@ const verifiedChoice = computed(() => question.value?.reviewState === 'verified'
 const recordedChoice = computed(() => choiceLetter(session.myThought))
 const citations = computed(() => Array.from(new Set(session.lastReply?.citations?.map(item => item.text) || [])))
 const slices = computed(() => session.restoredFromHistory ? [] : session.contextChunks)
-const modelName = computed(() => {
-  if (selectedModel.value) return selectedModel.value.model
-  if (healthState.status === 'configured') return healthState.model || '模型已配置'
-  if (healthState.loading) return '正在读取模型'
-  if (healthState.status === 'unconfigured') return '模型待配置'
-  return '模型状态未知'
+const activeToolResult = computed(() => {
+  if (!inSession.value || session.answerCollapsed) return ''
+  return session.lastReply?.toolResult || ''
 })
-const pageTitle = computed(() => ({ materials: '我的资料', history: '学习记录', quizzes: '小测练习', quiz: '小测练习' })[page.value]
-  || (inSession.value ? (sessionIntent.value === 'concept' ? '知识点问答' : '搜题与练习') : (subject.value?.name || '首页')))
+const modelName = computed(() => {
+  if (selectedModel.value) return selectedModel.value.name || selectedModel.value.model
+  if (healthState.status === 'configured') return healthState.model || '模型已就绪'
+  if (healthState.loading) return '连接中…'
+  if (healthState.status === 'unconfigured') return '模型待配置'
+  return '配置模型'
+})
+const pageTitle = computed(() => ({ materials: '我的资料', history: '学习记录', quizzes: '题单', quiz: '小测练习' })[page.value]
+  || (inSession.value ? (sessionIntent.value === 'concept' ? '概念精讲' : '精题演练') : (subject.value?.name || '首页')))
 
 function subjectKey(name) {
   return subjects.find(item => item.name === name)?.key
@@ -228,7 +271,6 @@ function resetSession() {
   session.rawInput = ''
   selection.value = ''
   draft.value = ''
-  composerOpen.value = true
   switching.value = false
 }
 
@@ -277,7 +319,9 @@ watch(() => route.fullPath, (path, previousPath) => {
 watch(() => session.historyId, id => {
   if (!id || route.name !== 'workbench' || page.value !== 'home' || route.query.sid === id) return
   const key = subject.value?.key || subjectKey(session.question?.subject)
-  const target = { name: 'workbench', query: { sid: id, ...(key && { subject: key }) } }
+  const target = { name: 'workbench', query: {
+    sid: id, ...(key && { subject: key })
+  } }
   if (route.query.q || route.query.practice) void router.replace(target)
   else void router.push(target)
 })
@@ -289,7 +333,7 @@ function scrollThread(toEnd = true) {
 watch([replyDraft, chatBusy], ([content, busy], [, wasBusy]) => {
   const element = thread.value
   if (!element || (!content && (busy || !wasBusy))) return
-  if (element.scrollHeight - element.scrollTop - element.clientHeight <= 56) {
+  if (element.scrollHeight - element.scrollTop - element.clientHeight <= 64) {
     void nextTick(() => { if (thread.value === element) scrollThread() })
   }
 })
@@ -353,7 +397,6 @@ async function searchFromConcept() {
 
 function visibleReplyMarkdown(content) {
   if (sessionIntent.value !== 'concept') return content
-  // 概念入口直接答疑，去掉后端通用的题库未命中提示。
   const explanation = content.replace(/^模型知识讲解：未命中题库，内容请结合教材核对。\s*/, '')
   return explanation || content
 }
@@ -367,7 +410,7 @@ const shownMessages = computed(() => {
   if (!chatBusy.value) return renderedMessages.value
   const last = session.messages.at(-1)
   const replacing = last?.stopped ? last.id : null
-  const messages = replacing ? renderedMessages.value.filter(m => m.id !== replacing) : renderedMessages.value
+  const messages = replacing ? renderedMessages.value.filter(message => message.id !== replacing) : renderedMessages.value
   if (!replyDraft.value) return messages
   return [...messages, {
     id: replacing ?? 'current-chat-draft',
@@ -398,7 +441,6 @@ async function openPractice(candidate, mode = session.mode) {
     if (opened) {
       draft.value = ''
       selection.value = ''
-      composerOpen.value = true
       await nextTick()
       scrollThread(false)
     }
@@ -414,19 +456,13 @@ async function submitChoice() {
   await askInSession('我选择了 ' + selection.value + '。')
 }
 
-async function toggleComposer() {
-  composerOpen.value = !composerOpen.value
-  if (composerOpen.value) {
-    await nextTick()
-    composer.value?.focus()
-  }
-}
-
 function navToggle() {
   if (isMobileNav.value) {
     navOpen.value = !navOpen.value
     if (navOpen.value) sourcesOpen.value = false
-  } else navCollapsed.value = !navCollapsed.value
+  } else {
+    navCollapsed.value = !navCollapsed.value
+  }
 }
 
 function toggleSources() {
@@ -483,64 +519,133 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="wb" :class="{ 'wb-sidebar-hidden': navCollapsed, 'wb-sources-hidden': !sourcesOpen }">
-    <button v-if="navOpen || sourcesOpen" type="button" class="wb-overlay"
+    <button
+      v-if="navOpen || sourcesOpen"
+      type="button"
+      class="wb-overlay"
       :class="{ 'wb-overlay-nav': navOpen, 'wb-overlay-sources': sourcesOpen }"
-      aria-label="关闭抽屉" @click="navOpen = false; sourcesOpen = false"></button>
+      aria-label="关闭抽屉"
+      @click="navOpen = false; sourcesOpen = false"
+    />
 
+    <!-- Floating hover orb dock when desktop sidebar is collapsed -->
+    <FloatingNavDock
+      :active="navCollapsed && !isMobileNav"
+      :page="page"
+      :in-session="inSession"
+      :active-subject-key="subject?.key || ''"
+      :subjects="subjects"
+      :quiz-entry="quizLibraryEntry"
+      @expand-sidebar="navCollapsed = false"
+      @new-question="newQuestion"
+      @open-home="openHome()"
+      @open-page="openPage"
+      @open-subject="openHome"
+    />
+
+    <!-- Main Left Sidebar -->
     <aside id="wb-navigation" class="wb-sidebar" :class="{ 'wb-nav-open': navOpen }" aria-label="学习导航">
-      <button type="button" class="wb-brand" @click="openHome()">
-        <span class="wb-brand-mark" aria-hidden="true">问</span>
-        <span><strong>问径</strong><small>408 学习工作台</small></span>
-      </button>
+      <div class="wb-sidebar-top">
+        <button type="button" class="wb-brand" @click="openHome()">
+          <WenjingLogo :size="36" />
+          <span class="wb-brand-text">
+            <strong>问径</strong>
+          </span>
+        </button>
+      </div>
 
       <button type="button" class="wb-new" @click="newQuestion">
-        <span aria-hidden="true">＋</span> 新提问
+        <UiIcon name="plus" :size="16" />
+        <span>新提问</span>
       </button>
 
       <nav class="wb-nav">
-        <button class="wb-nav-row" type="button" :class="{ 'wb-selected': page === 'home' && !subject && !inSession }"
+        <button
+          class="wb-nav-row"
+          type="button"
+          :class="{ 'wb-selected': page === 'home' && !subject && !inSession }"
           :aria-current="page === 'home' && !subject && !inSession ? 'page' : undefined"
-          @click="openHome()"><WorkbenchNavIcon name="home" /> 首页</button>
-        <button class="wb-nav-row" type="button" :class="{ 'wb-selected': onQuizPage }"
-          :aria-current="onQuizPage ? 'page' : undefined"
-          @click="openPage('quizzes', subject?.key)"><WorkbenchNavIcon name="quiz" /> 小测练习</button>
-        <button class="wb-nav-row" type="button" :class="{ 'wb-selected': page === 'history' }"
+          @click="openHome()"
+        >
+          <UiIcon name="home" :size="16" />
+          <span>首页</span>
+        </button>
+        <button
+          class="wb-nav-row"
+          type="button"
+          :class="{ 'wb-selected': page === 'history' }"
           :aria-current="page === 'history' ? 'page' : undefined"
-          @click="openPage('history')"><WorkbenchNavIcon name="history" /> 学习记录</button>
-        <button class="wb-nav-row" type="button" :class="{ 'wb-selected': page === 'materials' }"
+          @click="openPage('history')"
+        >
+          <UiIcon name="history" :size="16" />
+          <span>学习记录</span>
+          <span v-if="historyRecords.length" class="wb-nav-count">{{ historyRecords.length }}</span>
+        </button>
+        <button
+          class="wb-nav-row"
+          type="button"
+          :class="{ 'wb-selected': page === 'materials' }"
           :aria-current="page === 'materials' ? 'page' : undefined"
-          @click="openPage('materials')"><WorkbenchNavIcon name="materials" /> 我的资料</button>
+          @click="openPage('materials')"
+        >
+          <UiIcon name="materials" :size="16" />
+          <span>我的资料</span>
+          <span v-if="materialLibrary.items.length" class="wb-nav-count">{{ materialLibrary.items.length }}</span>
+        </button>
+        <RouterLink class="wb-nav-row" :class="{ 'wb-selected': onQuizPage }"
+          :aria-current="onQuizPage ? 'page' : undefined" :to="quizLibraryEntry" @click="navOpen = false">
+          <UiIcon name="quiz" :size="16" />
+          <span>题单</span>
+        </RouterLink>
       </nav>
 
       <div class="wb-nav-section">
         <button type="button" class="wb-nav-heading" :aria-expanded="showSubjects" @click="showSubjects = !showSubjects">
-          我的学科 <span aria-hidden="true">{{ showSubjects ? '⌄' : '›' }}</span>
+          <span>四科专攻</span>
+          <UiIcon :name="showSubjects ? 'chevron-down' : 'chevron-right'" :size="14" />
         </button>
         <div v-if="showSubjects" class="wb-nav-list">
           <div v-for="item in subjects" :key="item.key">
             <div class="wb-archive-heading">
-              <button type="button" class="wb-nav-row" :class="{ 'wb-selected': subject?.key === item.key }"
-                @click="openHome(item.key)">
-                <WorkbenchNavIcon :name="item.key" />{{ item.name }}
+              <button
+                type="button"
+                class="wb-nav-row wb-subject-nav-row"
+                :class="{ 'wb-selected': subject?.key === item.key }"
+                @click="openHome(item.key)"
+              >
+                <span class="wb-subj-chip" :data-tone="item.key">
+                  <SubjectIcon :subject="item.key" :size="15" />
+                </span>
+                <span class="wb-nav-label">{{ item.name }}</span>
               </button>
-              <button type="button" class="wb-icon-button wb-archive-toggle" :aria-controls="'archive-' + item.key"
-                :aria-expanded="!!openArchives[item.key]" :aria-label="item.name + '学习记录'"
-                @click="openArchives[item.key] = !openArchives[item.key]">
-                <span aria-hidden="true">{{ openArchives[item.key] ? '⌄' : '›' }}</span>
+              <button
+                type="button"
+                class="wb-icon-button wb-archive-toggle"
+                :aria-controls="'archive-' + item.key"
+                :aria-expanded="!!openArchives[item.key]"
+                :aria-label="item.name + '学习记录'"
+                @click="openArchives[item.key] = !openArchives[item.key]"
+              >
+                <UiIcon :name="openArchives[item.key] ? 'chevron-down' : 'chevron-right'" :size="13" />
               </button>
             </div>
             <div v-show="openArchives[item.key]" :id="'archive-' + item.key" class="wb-archive">
               <ul v-if="archiveRecords[item.key]?.length" :aria-label="item.name + '近期记录'">
                 <li v-for="record in archiveRecords[item.key].slice(0, expandedArchives[item.key] ? 15 : 5)" :key="record.key">
                   <button type="button" class="wb-recent-row" :title="record.title" @click="openArchiveRecord(record)">
-                    {{ record.title }} <small>{{ record.detail }}</small>
+                    <span class="wb-recent-title">{{ record.title }}</span>
+                    <small>{{ record.detail }}</small>
                   </button>
                 </li>
               </ul>
-              <p v-else class="wb-note">暂无该科学习记录。</p>
+              <p v-else class="wb-archive-empty">暂无记录</p>
               <div v-if="archiveRecords[item.key]?.length" class="wb-archive-actions">
-                <button v-if="archiveRecords[item.key].length > 5" type="button" class="wb-link"
-                  @click="expandedArchives[item.key] = !expandedArchives[item.key]">
+                <button
+                  v-if="archiveRecords[item.key].length > 5"
+                  type="button"
+                  class="wb-link"
+                  @click="expandedArchives[item.key] = !expandedArchives[item.key]"
+                >
                   {{ expandedArchives[item.key] ? '收起到 5 条' : '展开至 15 条' }}
                 </button>
                 <button type="button" class="wb-link" @click="openPage('history', item.key)">查看全部</button>
@@ -550,88 +655,176 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div v-if="inSession && recent.length > 1" class="wb-nav-section wb-nav-recent">
-        <div class="wb-nav-heading">最近学习</div>
-        <button v-for="record in recent.slice(0, 3)" :key="record.id" class="wb-recent-row" type="button"
-          :title="record.stem" :class="{ 'wb-selected': session.historyId === record.id }"
-          @click="openRecord(record)">{{ record.stem }}</button>
-      </div>
       <div class="wb-sidebar-footer">
         <button type="button" class="wb-config" aria-haspopup="dialog" @click="showModelConfig = true">
-          <WorkbenchNavIcon name="settings" />
+          <span class="wb-model-dot" :class="{ 'wb-connected': selectedModel || healthState.llmConfigured }" aria-hidden="true" />
           <span class="wb-config-label">
             <strong>模型配置</strong>
-            <span class="wb-config-model">
-              <span class="wb-model-dot" :class="{ 'wb-connected': selectedModel || healthState.llmConfigured }" aria-hidden="true"></span>
-              <small :title="modelName">{{ modelName }}</small>
-            </span>
+            <small :title="modelName">{{ modelName }}</small>
           </span>
+          <UiIcon name="sliders" :size="14" class="wb-config-icon" />
         </button>
       </div>
     </aside>
 
     <ModelConfigDialog v-if="showModelConfig" workbench @close="showModelConfig = false" />
 
+    <!-- Clean Minimal Header -->
     <header class="wb-header">
       <div class="wb-header-left">
-        <button type="button" class="wb-icon-button" aria-label="显示或收起导航" aria-controls="wb-navigation"
-          :title="(isMobileNav ? navOpen : !navCollapsed) ? '收起导航' : '展开导航'"
-          :aria-expanded="isMobileNav ? navOpen : !navCollapsed" @click="navToggle"><span class="wb-i wb-i-panel" aria-hidden="true"></span></button>
-        <span v-if="subject && (inSession || page !== 'home')" class="wb-crumb">{{ subject.name }} <span aria-hidden="true">/</span></span>
-        <span class="wb-page-title">{{ pageTitle }}</span>
+        <button
+          type="button"
+          class="wb-icon-button"
+          aria-label="显示或收起导航"
+          aria-controls="wb-navigation"
+          :title="(isMobileNav ? navOpen : !navCollapsed) ? '收起导航（移至左侧边缘可呼出快捷球）' : '展开导航'"
+          :aria-expanded="isMobileNav ? navOpen : !navCollapsed"
+          @click="navToggle"
+        >
+          <UiIcon name="panel-left" :size="17" />
+        </button>
+
+        <button
+          v-if="navCollapsed && !isMobileNav"
+          type="button"
+          class="wb-header-brand"
+          aria-label="返回首页"
+          @click="openHome()"
+        >
+          <WenjingLogo :size="24" compact />
+          <span>问径</span>
+        </button>
+
+        <div class="wb-breadcrumb">
+          <span v-if="subject && (inSession || page !== 'home')" class="wb-crumb">
+            <SubjectIcon :subject="subject.key" :size="14" />
+            {{ subject.name }}
+            <span class="wb-crumb-sep" aria-hidden="true">/</span>
+          </span>
+          <span class="wb-page-title">{{ pageTitle }}</span>
+        </div>
       </div>
+
       <div class="wb-header-right">
-        <span v-if="healthState.questions != null" class="wb-bank-status"><span aria-hidden="true"></span>题库 {{ healthState.questions }} 题</span>
-        <button type="button" class="wb-panel-button" :aria-expanded="sourcesOpen" @click="toggleSources">
-          <span class="wb-i wb-i-panel wb-i-panel-right" aria-hidden="true"></span>学习资料
+        <button
+          v-if="inSession && sessionIntent === 'concept'"
+          type="button"
+          class="wb-header-action"
+          :disabled="chatBusy"
+          @click="searchFromConcept"
+        >
+          <UiIcon name="search" :size="14" />
+          <span>搜相关题</span>
+        </button>
+        <button type="button" class="wb-panel-button" :class="{ 'wb-panel-active': sourcesOpen }" :aria-expanded="sourcesOpen" @click="toggleSources">
+          <UiIcon name="panel-right" :size="15" />
+          <span>学习资料</span>
         </button>
       </div>
     </header>
 
-    <main ref="pageScroll" class="wb-main" :class="{ 'wb-main-session': inSession || page === 'quiz' }">
+    <!-- Main Workspace -->
+    <main ref="pageScroll" class="wb-main"
+      :class="{ 'wb-main-session': inSession || page === 'quiz', 'wb-main-split': isSplitQuestionMode }">
       <QuizView v-if="page === 'quiz'" />
+      <QuizLibrary v-else-if="page === 'quizzes'" class="wb-lane wb-management"
+        :subject-key="subject?.key" :show-variant-guide="route.query.guide === 'variant'" />
+      <!-- HISTORY VIEW -->
       <section v-else-if="page === 'history'" class="wb-lane wb-management">
-        <h1>学习记录</h1>
-        <p class="wb-lead">继续答疑、接着做未交卷的小测，或查看上次成绩。</p>
-        <div class="wb-history-filter">
-          <label for="wb-history-subject">学科</label>
-          <select id="wb-history-subject" :value="historyFilter" @change="openPage('history', $event.target.value)">
-            <option value="">全部学科</option>
-            <option v-for="item in subjects" :key="item.key" :value="item.key">{{ item.name }}</option>
-            <option :value="UNCLASSIFIED_SUBJECT">未归类</option>
-          </select>
+        <div class="wb-page-head">
+          <div>
+            <h1>学习记录</h1>
+            <p class="wb-lead">回看答疑脉络、续答未交卷小测，掌握各科复习分布。</p>
+          </div>
+          <div class="wb-history-filter">
+            <label for="wb-history-subject">学科</label>
+            <select id="wb-history-subject" :value="historyFilter" @change="openPage('history', $event.target.value)">
+              <option value="">全部学科</option>
+              <option v-for="item in subjects" :key="item.key" :value="item.key">{{ item.name }}</option>
+              <option :value="UNCLASSIFIED_SUBJECT">未归类</option>
+            </select>
+          </div>
         </div>
-        <LearningHistory :records="filteredHistory" :filtered="!!historyFilter"
-          @open-session="openRecord" @remove-session="removeRecord" />
+
+        <!-- Visual Study Metrics Bar -->
+        <div v-if="historySummary.total > 0" class="wb-metrics-card">
+          <div class="wb-metrics-grid">
+            <div class="wb-metric">
+              <span>累计学习</span>
+              <strong>{{ historySummary.total }}</strong>
+            </div>
+            <div class="wb-metric">
+              <span>已完成小测</span>
+              <strong>{{ historySummary.completedQuizzes }}</strong>
+            </div>
+            <div class="wb-metric">
+              <span>覆盖学科</span>
+              <strong>{{ historySummary.activeSubjects }} / 4</strong>
+            </div>
+          </div>
+          <div class="wb-dist-bar" role="img" aria-label="各学科学习分布">
+            <span
+              v-for="s in subjectStats.filter(item => item.count > 0)"
+              :key="s.key"
+              class="wb-dist-seg"
+              :data-tone="s.key"
+              :style="{ flex: s.count }"
+              :title="`${s.name}：${s.count} 条`"
+            />
+          </div>
+          <div class="wb-dist-legend">
+            <span v-for="s in subjectStats.filter(item => item.count > 0)" :key="s.key" class="wb-dist-item" :data-tone="s.key">
+              <i aria-hidden="true" />
+              {{ s.name }} {{ s.count }}
+            </span>
+          </div>
+        </div>
+
+        <LearningHistory
+          :records="filteredHistory"
+          :filtered="!!historyFilter"
+          @open-session="openRecord"
+          @remove-session="removeRecord"
+        />
         <WorkbenchBackup kind="history" />
       </section>
 
-      <QuizLibrary v-else-if="page === 'quizzes'" class="wb-lane wb-management" :subject-key="subject?.key" />
-
+      <!-- MATERIALS VIEW -->
       <section v-else-if="page === 'materials'" class="wb-lane wb-management">
-        <h1>我的资料</h1>
-        <p class="wb-lead">导入笔记或文字版讲义，答疑时会选取相关片段。</p>
+        <div class="wb-page-head">
+          <div>
+            <h1>我的资料</h1>
+            <p class="wb-lead">导入笔记或讲义，答疑时自动抽取相关片段作为个人依据。</p>
+          </div>
+        </div>
+
         <div class="wb-upload">
-          <span class="wb-doc-mark" aria-hidden="true"><span class="wb-i wb-i-file"></span></span>
-          <div><strong>导入学习资料</strong><p>支持 TXT、Markdown 和含可选中文字的 PDF，最长等待 60 秒。</p></div>
-          <label class="wb-secondary wb-file-button" :class="{ 'wb-disabled': materials.loading }">
-            {{ materials.loading ? '正在提取' : '选取文件' }}
-            <input ref="fileInput" type="file" :disabled="materials.loading" accept=".txt,.md,.pdf"
-              aria-label="选取资料文件" @change="importFile">
+          <span class="wb-doc-mark" aria-hidden="true"><UiIcon name="upload" :size="18" /></span>
+          <div class="wb-upload-copy">
+            <strong>导入学习资料</strong>
+            <p>支持 TXT、Markdown 与可选中文字的 PDF</p>
+          </div>
+          <label class="wb-primary wb-file-button" :class="{ 'wb-disabled': materials.loading }">
+            {{ materials.loading ? '正在提取…' : '选取文件' }}
+            <input
+              ref="fileInput"
+              type="file"
+              :disabled="materials.loading"
+              accept=".txt,.md,.pdf"
+              aria-label="选取资料文件"
+              @change="importFile"
+            >
           </label>
         </div>
 
-        <!-- 正在提取 -->
-        <p v-if="materials.loading" class="wb-note" role="status">正在提取资料，最长等待 60 秒，请勿关闭页面…</p>
+        <p v-if="materials.loading" class="wb-notice" role="status">正在提取资料，最长等待 60 秒，请勿关闭页面…</p>
 
-        <!-- 超时：可重试 -->
         <div v-if="materials.timeout" class="wb-notice wb-warning wb-timeout" role="alert">
           <span>资料提取超时（超过 60 秒未完成）。</span>
           <button type="button" class="wb-link" @click="materials.retryImport()">重试</button>
           <button type="button" class="wb-link" @click="materials.dismissTimeout()">知道了</button>
         </div>
 
-        <!-- 普通错误 -->
         <p v-if="materials.error" class="wb-notice wb-warning" role="alert">{{ materials.error }}</p>
 
         <div v-if="materials.pendingImport" class="wb-import-preview">
@@ -641,37 +834,47 @@ onBeforeUnmount(() => {
           </p>
           <p v-for="failure in materials.pendingImport.failures" :key="failure" class="wb-note">{{ failure }}</p>
 
-          <!-- 科目归类：默认选中建议科目，可手动改 -->
           <fieldset class="wb-subject-pick">
-            <legend class="wb-note">归类到（可手动改）</legend>
-            <label v-for="s in subjects" :key="s.key">
-              <input type="radio" name="material-subject" :value="s.key"
+            <legend class="wb-note">归类到</legend>
+            <label v-for="s in subjects" :key="s.key" :class="{ 'wb-pick-active': materials.pendingImport.subject === s.key }">
+              <input
+                type="radio"
+                name="material-subject"
+                :value="s.key"
                 :checked="materials.pendingImport.subject === s.key"
-                @change="materials.setSubject(s.key)"> {{ s.name }}
+                @change="materials.setSubject(s.key)"
+              >
+              <span>{{ s.name }}</span>
             </label>
-            <label>
-              <input type="radio" name="material-subject" value="other"
+            <label :class="{ 'wb-pick-active': materials.pendingImport.subject === 'other' }">
+              <input
+                type="radio"
+                name="material-subject"
+                value="other"
                 :checked="materials.pendingImport.subject === 'other'"
-                @change="materials.setSubject('other')"> 其余资料
+                @change="materials.setSubject('other')"
+              >
+              <span>其余资料</span>
             </label>
           </fieldset>
 
-          <textarea v-model="importText" aria-label="提取文本预览" rows="7"></textarea>
+          <textarea v-model="importText" aria-label="提取文本预览" rows="7" />
           <div class="wb-preview-actions">
             <button type="button" class="wb-primary" :disabled="!importText.trim()" @click="confirmImport">确认导入</button>
             <button type="button" class="wb-secondary" @click="materials.cancelImport()">取消</button>
           </div>
         </div>
-        <p v-else-if="materials.lastImport" class="wb-notice" role="status">
+        <p v-else-if="materials.lastImport" class="wb-notice wb-notice-ok" role="status">
           已导入 {{ materials.lastImport.chunks }} 个片段。
         </p>
+
         <h2 class="wb-block-heading">已导入资料</h2>
         <ul v-if="materialLibrary.items.length" class="wb-records">
           <li v-for="item in materialLibrary.items" :key="item.material_id" class="wb-material-entry">
             <div class="wb-material-row">
-              <span class="wb-i wb-i-file" aria-hidden="true"></span>
+              <span class="wb-mat-icon" aria-hidden="true"><UiIcon name="file-text" :size="16" /></span>
               <strong>{{ item.title }}</strong>
-              <small>{{ item.chunks.length }} 个片段</small>
+              <span class="wb-mat-chunks">{{ item.chunks.length }} 片段</span>
               <button type="button" class="wb-link wb-delete" :aria-label="'删除资料 ' + item.title" @click="removeMaterial(item)">删除</button>
             </div>
             <details class="wb-material-preview">
@@ -684,189 +887,445 @@ onBeforeUnmount(() => {
         <WorkbenchBackup kind="materials" />
       </section>
 
+      <!-- SESSION VIEW: SPLIT-SCREEN WHEN QUESTION HIT, EDITORIAL SINGLE-COLUMN OTHERWISE -->
       <template v-else-if="inSession">
-        <div ref="thread" class="wb-thread">
-          <div class="wb-lane wb-conversation">
-            <div class="wb-session-tools">
-              <span class="wb-scope">{{ scopeLabel }}</span>
-              <button v-if="sessionIntent === 'concept'" type="button" class="wb-link"
-                :disabled="chatBusy" @click="searchFromConcept">搜相关题 <span aria-hidden="true">↗</span></button>
-              <span v-else-if="session.result?.fromPractice" class="wb-note">题库练习</span>
-              <span v-else-if="subject" class="wb-note">检索范围 · 全部题库</span>
-            </div>
-            <p class="wb-user-message">{{ session.rawInput }}</p>
-            <p v-if="searchBusy" class="wb-notice" role="status">正在检索题库…</p>
-            <div v-if="session.error" class="wb-notice wb-warning" role="alert">
-              {{ errorText(session.error) }}
-              <button type="button" class="wb-link" @click="retrySearch">重试搜索</button>
-            </div>
-
-            <section v-if="question" class="wb-question">
+        <!-- SPLIT-SCREEN QUESTION WORKSPACE -->
+        <div v-if="isSplitQuestionMode" class="wb-split">
+          <!-- LEFT PANE: Pinned Question + Visual Calculation + Solution -->
+          <section class="wb-split-left" aria-label="当前题目">
+            <div class="wb-question wb-question-panel">
               <div class="wb-question-head">
-                <div><span class="wb-note">{{ question.subject || '题库' }} · {{ question.questionId }}</span><h2>题库题目</h2></div>
-                <span class="wb-scope">{{ question.reviewState === 'verified' ? '已核验' : '待核验' }}</span>
+                <div class="wb-question-meta">
+                  <span v-if="subjectKey(question.subject)" class="wb-subj-chip" :data-tone="subjectKey(question.subject)">
+                    <SubjectIcon :subject="subjectKey(question.subject)" :size="15" />
+                  </span>
+                  <span class="wb-question-subj">{{ question.subject || '计算机题库' }}</span>
+                  <span class="wb-qid-tag">{{ question.questionId }}</span>
+                </div>
+                <div class="wb-question-badges">
+                  <span class="wb-trust-seal" :class="question.reviewState === 'verified' ? 'wb-seal-ok' : 'wb-seal-pending'">
+                    <UiIcon name="shield-check" :size="13" />
+                    {{ question.reviewState === 'verified' ? '已核验' : '待核验' }}
+                  </span>
+                </div>
               </div>
-              <p v-if="question.stem !== session.rawInput" class="wb-stem">{{ question.stem }}</p>
-              <QuestionShareButton
-                v-if="session.isOriginal && question.questionId && !session.result?.fromMockFallback"
-                :key="question.questionId" :question-id="question.questionId" />
-              <fieldset v-if="questionOptions.length" class="wb-options" :disabled="session.answerRevealed || chatBusy"
-                @pointerdown="rememberOptionSelection">
+
+              <p class="wb-stem">{{ question.stem }}</p>
+
+              <fieldset
+                v-if="questionOptions.length"
+                class="wb-options"
+                :disabled="session.answerRevealed || chatBusy"
+                @pointerdown="rememberOptionSelection"
+              >
                 <legend class="wb-sr">选择一个选项</legend>
-                <label v-for="(option, index) in questionOptions" :key="index"
-                  :class="{ 'wb-option-selected': selection === String.fromCharCode(65 + index) }"
-                  @click="preserveOptionSelection">
-                  <input v-model="selection" type="radio" name="answer" :value="String.fromCharCode(65 + index)">
+                <label
+                  v-for="(option, index) in questionOptions"
+                  :key="index"
+                  class="wb-option-card"
+                  :class="{
+                    'wb-option-selected': selection === String.fromCharCode(65 + index),
+                    'wb-option-correct': session.answerRevealed && verifiedChoice === String.fromCharCode(65 + index),
+                    'wb-option-wrong': session.answerRevealed && recordedChoice === String.fromCharCode(65 + index) && verifiedChoice && recordedChoice !== verifiedChoice
+                  }"
+                  @click="preserveOptionSelection"
+                >
+                  <input v-model="selection" class="wb-option-radio" type="radio" name="answer" :value="String.fromCharCode(65 + index)">
+                  <span class="wb-option-dot" aria-hidden="true" />
                   <span class="wb-option-text">{{ option }}</span>
                 </label>
               </fieldset>
+
               <div v-if="!session.answerRevealed" class="wb-question-actions">
-                <button v-if="questionOptions.length" type="button" class="wb-primary"
-                  :disabled="!selection || !session.canFollowUp || switching" @click="submitChoice">
+                <button
+                  v-if="questionOptions.length"
+                  type="button"
+                  class="wb-primary"
+                  :disabled="!selection || !session.canFollowUp || switching"
+                  @click="submitChoice"
+                >
                   {{ session.mode === 'guided' ? '提交并获取提示' : '提交并讲解' }}
                 </button>
                 <button type="button" class="wb-secondary" @click="flow.revealAnswer()">查看参考答案</button>
+                <QuestionShareButton
+                  v-if="session.isOriginal && question.questionId && !session.result?.fromMockFallback"
+                  :key="question.questionId"
+                  :question-id="question.questionId"
+                  class="wb-share-inline"
+                />
               </div>
-              <div v-else class="wb-solution">
-                <p v-if="session.myThought">{{ recordedChoice ? '你的选择' : '你的思路' }}：{{ session.myThought }}
-                  <strong v-if="verifiedChoice && recordedChoice" :class="{ 'wb-incorrect': recordedChoice !== verifiedChoice }">
-                    {{ recordedChoice === verifiedChoice ? '回答正确' : '与题库答案不同' }}
-                  </strong>
-                </p>
-                <p><b>{{ question.reviewState === 'verified' ? '题库答案' : '参考答案（待核验）' }}</b> {{ question.answer || '题库暂未提供' }}</p>
+
+              <!-- Graphical Deterministic Solver Diagram -->
+              <CalculationVisual v-if="activeToolResult" :tool-result="activeToolResult" />
+
+              <!-- Revealed Solution & Same-KP Practice -->
+              <div v-if="session.answerRevealed" class="wb-solution">
+                <div class="wb-solution-banner">
+                  <div class="wb-solution-ans">
+                    <span>{{ question.reviewState === 'verified' ? '参考答案' : '参考答案（待核验）' }}</span>
+                    <strong>{{ question.answer || '暂未提供' }}</strong>
+                  </div>
+                  <span
+                    v-if="session.myThought && verifiedChoice && recordedChoice"
+                    class="wb-verdict"
+                    :class="recordedChoice === verifiedChoice ? 'wb-verdict-ok' : 'wb-verdict-no'"
+                  >
+                    {{ recordedChoice === verifiedChoice ? '回答正确' : `你的选择：${recordedChoice}` }}
+                  </span>
+                </div>
+
                 <template v-if="question.solution">
-                  <div class="wb-rich" v-html="renderRich(question.solution)"></div>
+                  <div class="wb-rich" v-html="renderRich(question.solution)" />
                   <MarkdownExport :key="session.historyId" :markdown="question.solution" filename="题库解析.md" />
                 </template>
-                <button type="button" class="wb-secondary" :disabled="chatBusy || switching || practiceStatus === 'loading'" @click="loadRecommendations">
-                  {{ practiceStatus === 'loading' ? '正在查找练习题…' : '再练一道' }}
-                </button>
+
+                <div class="wb-solution-footer">
+                  <button
+                    type="button"
+                    class="wb-primary-soft"
+                    :disabled="chatBusy || switching || practiceStatus === 'loading'"
+                    @click="loadRecommendations"
+                  >
+                    <UiIcon name="spark" :size="14" />
+                    <span>{{ practiceStatus === 'loading' ? '正在查找同考点练习…' : '再练一道' }}</span>
+                  </button>
+                  <QuestionShareButton
+                    v-if="session.isOriginal && question.questionId && !session.result?.fromMockFallback"
+                    :key="question.questionId"
+                    :question-id="question.questionId"
+                  />
+                </div>
+
                 <p v-if="practiceNotice" class="wb-note">{{ practiceNotice }}</p>
                 <p v-if="practiceStatus === 'empty'" class="wb-note">当前题暂无更多相关练习。</p>
                 <p v-if="practiceStatus === 'error'" class="wb-notice wb-warning" role="alert">推荐加载失败，可以点击“再练一道”重试。</p>
                 <ul v-if="practiceStatus === 'ready'" class="wb-result-list">
                   <li v-for="item in candidates" :key="item.id">
                     <button type="button" :disabled="chatBusy || switching" @click="openPractice(item)">
-                      <span><small>{{ item.id }}</small>{{ item.stem }}</span><span aria-hidden="true">↗</span>
+                      <span><small>{{ item.id }}</small>{{ item.stem }}</span>
+                      <UiIcon name="arrow-up-right" :size="15" />
                     </button>
                   </li>
                 </ul>
                 <p v-if="switching" class="wb-note" role="status">正在加载题目详情…</p>
                 <p v-if="similarFailure" class="wb-notice wb-warning" role="alert">{{ similarFailure.error.message }}</p>
               </div>
-            </section>
-
-            <section v-else-if="session.similar.length" class="wb-question">
-              <div class="wb-question-head"><div><span class="wb-note">题库检索</span><h2>相似题</h2></div></div>
-              <ul class="wb-result-list">
-                <li v-for="(item, index) in session.similar" :key="item.id || index">
-                  <button type="button" :disabled="switching || !item.id"
-                    @click="openPractice({ id: item.id, stem: item.text || item.id, requiresDetail: true })">
-                    <span><small v-if="item.id">{{ item.id }}</small>{{ item.text }}</span><span aria-hidden="true">↗</span>
-                  </button>
-                </li>
-              </ul>
-              <p v-if="switching" class="wb-note" role="status">正在加载题目详情…</p>
-              <p v-if="similarFailure" class="wb-notice wb-warning" role="alert">{{ similarFailure.error.message }}</p>
-            </section>
-
-            <p v-else-if="session.result && sessionIntent === 'search'" class="wb-notice">
-              没有找到可用题目。可以补充题干，或在下方追问相关知识点。
-            </p>
-
-            <template v-for="message in shownMessages" :key="message.id">
-              <p v-if="message.role === 'user'" class="wb-user-message">{{ message.content }}</p>
-              <article v-else class="wb-assistant" :class="{ 'wb-assistant-stopped': message.stopped }"
-                :aria-busy="message.streaming || undefined">
-                <div class="wb-assistant-heading"><span class="wb-answer-mark" aria-hidden="true">问</span>
-                  <strong>问径</strong><span class="wb-note">{{ message.kind === 'hint' ? '引导提示' : '模型讲解' }}</span></div>
-                <div class="wb-rich" v-html="message.html"></div>
-                <MarkdownExport v-if="message.markdown?.trim()" :markdown="message.markdown" />
-                <p v-if="message.stopped" class="wb-note wb-stopped-note" role="status">已停止生成，可以继续提问。</p>
-              </article>
-            </template>
-            <div v-if="chatBusy && !replyDraft" class="wb-assistant" role="status">
-              <div class="wb-assistant-heading"><span class="wb-answer-mark" aria-hidden="true">问</span>正在生成讲解…</div>
             </div>
-            <p v-if="session.chatStatus === 'stopped' && !shownMessages.some(m => m.stopped)"
-              class="wb-note" role="status">已停止生成，可以继续提问。</p>
-            <div v-if="session.chatError" class="wb-notice wb-warning" role="alert">
-              {{ errorText(session.chatError) }}
-              <button type="button" class="wb-link" @click="flow.retryChat()">重试讲解</button>
-            </div>
-          </div>
-        </div>
+          </section>
 
-        <div class="wb-session-composer">
-          <div class="wb-lane">
-            <div class="wb-session-composer-top">
-              <button type="button" class="wb-link" :aria-expanded="composerOpen" @click="toggleComposer">
-                {{ composerOpen ? '收起输入框' : '继续提问' }}
-                <span aria-hidden="true">{{ composerOpen ? '⌃' : '⌄' }}</span>
-              </button>
+          <!-- RIGHT PANE: Mentor Dialogue & Mode Switcher -->
+          <section class="wb-split-right" aria-label="导师讲解">
+            <div class="wb-tutor-bar">
+              <div class="wb-modes" role="group" aria-label="追问方式">
+                <button
+                  v-for="mode in ['guided', 'direct']"
+                  :key="mode"
+                  type="button"
+                  :disabled="chatBusy || switching || !session.result"
+                  :aria-pressed="session.mode === mode"
+                  @click="flow.setPracticeMode(mode)"
+                >
+                  {{ mode === 'guided' ? '引导学习' : '直接讲解' }}
+                </button>
+              </div>
+              <span v-if="session.mode === 'guided' && session.answerRevealed" class="wb-tutor-status">已揭示答案</span>
             </div>
-            <WorkbenchComposer v-if="composerOpen" ref="composer" v-model="draft" v-model:intent="intent"
-              compact :busy="chatBusy" :available="session.canFollowUp && !switching" :resumable="canContinue"
-              :placeholder="question ? '写下你的思路，或追问题目的某一步…' : '继续追问…'"
-              @send="submit" @stop="stopGeneration" @resume="flow.continueChat()">
-              <template #tools>
-                <div v-if="sessionIntent === 'search'" class="wb-modes" role="group" aria-label="追问方式">
-                  <button v-for="mode in ['guided', 'direct']" :key="mode" type="button"
-                    :disabled="chatBusy || switching || !session.result" :aria-pressed="session.mode === mode"
-                    @click="flow.setPracticeMode(mode)">{{ mode === 'guided' ? '引导学习' : '直接讲解' }}</button>
-                  <span v-if="session.mode === 'guided' && session.answerRevealed" class="wb-note">答案已查看，后续完整讲解</span>
+
+            <div ref="thread" class="wb-thread wb-split-thread">
+              <div class="wb-conversation wb-split-conversation">
+                <div v-if="!shownMessages.length && !chatBusy && !session.chatError" class="wb-tutor-welcome">
+                  <WenjingLogo :size="32" />
+                  <p v-if="session.mode === 'guided'">先在左侧选出你的答案，或在下方写下当前卡住的一步，我会沿着你的思路逐步引导。</p>
+                  <p v-else>点击左侧提交选项，或直接在下方追问任意推导步骤。</p>
                 </div>
-                <span v-else class="wb-note">知识点问答</span>
-              </template>
-            </WorkbenchComposer>
-          </div>
+
+                <template v-for="message in shownMessages" :key="message.id">
+                  <p v-if="message.role === 'user'" class="wb-user-message">{{ message.content }}</p>
+                  <article
+                    v-else
+                    class="wb-assistant"
+                    :class="{ 'wb-assistant-stopped': message.stopped }"
+                    :aria-busy="message.streaming || undefined"
+                  >
+                    <div class="wb-assistant-heading">
+                      <WenjingLogo :size="24" compact />
+                      <SourceTrustBar
+                        :citations="citations"
+                        :question="question"
+                        :has-tool-result="Boolean(activeToolResult)"
+                        :is-hint="message.kind === 'hint'"
+                      />
+                    </div>
+                    <div class="wb-rich" v-html="message.html" />
+                    <MarkdownExport v-if="message.markdown?.trim()" :markdown="message.markdown" />
+                    <p v-if="message.stopped" class="wb-note wb-stopped-note" role="status">已停止生成，可以继续提问。</p>
+                  </article>
+                </template>
+
+                <div v-if="chatBusy && !replyDraft" class="wb-assistant wb-assistant-loading" role="status">
+                  <div class="wb-assistant-heading">
+                    <WenjingLogo :size="24" compact />
+                    <span class="wb-thinking">正在梳理推导思路…</span>
+                  </div>
+                </div>
+                <p v-if="session.chatStatus === 'stopped' && !shownMessages.some(m => m.stopped)" class="wb-note" role="status">
+                  已停止生成，可以继续提问。
+                </p>
+                <div v-if="session.chatError" class="wb-notice wb-warning" role="alert">
+                  {{ errorText(session.chatError) }}
+                  <button type="button" class="wb-link" @click="flow.retryChat()">重试讲解</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wb-session-composer wb-split-composer">
+              <WorkbenchComposer
+                ref="composer"
+                v-model="draft"
+                v-model:intent="intent"
+                compact
+                :busy="chatBusy"
+                :available="session.canFollowUp && !switching"
+                :resumable="canContinue"
+                placeholder="写下你的思路，或追问题目的某一步…"
+                @send="submit"
+                @stop="stopGeneration"
+                @resume="flow.continueChat()"
+              >
+                <template #tools>
+                  <span class="wb-composer-tag">{{ session.mode === 'guided' ? '苏格拉底引导' : '完整精讲' }}</span>
+                </template>
+              </WorkbenchComposer>
+            </div>
+          </section>
         </div>
+
+        <!-- SINGLE-COLUMN CONCEPT / SIMILAR-QUESTIONS SESSION -->
+        <template v-else>
+          <div ref="thread" class="wb-thread">
+            <div class="wb-lane wb-conversation">
+              <p class="wb-user-message">{{ session.rawInput }}</p>
+              <p v-if="searchBusy" class="wb-notice" role="status">正在检索题库…</p>
+              <div v-if="session.error" class="wb-notice wb-warning" role="alert">
+                {{ errorText(session.error) }}
+                <button type="button" class="wb-link" @click="retrySearch">重试搜索</button>
+              </div>
+
+              <section v-if="session.similar.length" class="wb-question">
+                <div class="wb-question-head">
+                  <h2>找到 {{ session.similar.length }} 道相似题</h2>
+                </div>
+                <ul class="wb-result-list">
+                  <li v-for="(item, index) in session.similar" :key="item.id || index">
+                    <button
+                      type="button"
+                      :disabled="switching || !item.id"
+                      @click="openPractice({ id: item.id, stem: item.text || item.id, requiresDetail: true })"
+                    >
+                      <span><small v-if="item.id">{{ item.id }}</small>{{ item.text }}</span>
+                      <UiIcon name="arrow-up-right" :size="15" />
+                    </button>
+                  </li>
+                </ul>
+                <p v-if="switching" class="wb-note" role="status">正在加载题目详情…</p>
+                <p v-if="similarFailure" class="wb-notice wb-warning" role="alert">{{ similarFailure.error.message }}</p>
+              </section>
+
+              <p v-else-if="session.result && sessionIntent === 'search'" class="wb-notice">
+                题库中未匹配到原题，你可以补充题干条件，或在下方直接追问解题思路。
+              </p>
+
+              <!-- Graphical Solver Card for out-of-bank Cache questions -->
+              <CalculationVisual v-if="activeToolResult" :tool-result="activeToolResult" />
+
+              <template v-for="message in shownMessages" :key="message.id">
+                <p v-if="message.role === 'user'" class="wb-user-message">{{ message.content }}</p>
+                <article
+                  v-else
+                  class="wb-assistant"
+                  :class="{ 'wb-assistant-stopped': message.stopped }"
+                  :aria-busy="message.streaming || undefined"
+                >
+                  <div class="wb-assistant-heading">
+                    <WenjingLogo :size="24" compact />
+                    <SourceTrustBar
+                      :citations="citations"
+                      :question="null"
+                      :has-tool-result="Boolean(activeToolResult)"
+                      :is-concept="sessionIntent === 'concept'"
+                      :is-hint="message.kind === 'hint'"
+                    />
+                  </div>
+                  <div class="wb-rich" v-html="message.html" />
+                  <MarkdownExport v-if="message.markdown?.trim()" :markdown="message.markdown" />
+                  <p v-if="message.stopped" class="wb-note wb-stopped-note" role="status">已停止生成，可以继续提问。</p>
+                </article>
+              </template>
+
+              <div v-if="chatBusy && !replyDraft" class="wb-assistant wb-assistant-loading" role="status">
+                <div class="wb-assistant-heading">
+                  <WenjingLogo :size="24" compact />
+                  <span class="wb-thinking">正在生成精讲…</span>
+                </div>
+              </div>
+              <p v-if="session.chatStatus === 'stopped' && !shownMessages.some(m => m.stopped)" class="wb-note" role="status">
+                已停止生成，可以继续提问。
+              </p>
+              <div v-if="session.chatError" class="wb-notice wb-warning" role="alert">
+                {{ errorText(session.chatError) }}
+                <button type="button" class="wb-link" @click="flow.retryChat()">重试讲解</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="wb-session-composer">
+            <div class="wb-lane">
+              <WorkbenchComposer
+                ref="composer"
+                v-model="draft"
+                v-model:intent="intent"
+                compact
+                :busy="chatBusy"
+                :available="session.canFollowUp && !switching"
+                :resumable="canContinue"
+                placeholder="继续追问…"
+                @send="submit"
+                @stop="stopGeneration"
+                @resume="flow.continueChat()"
+              >
+                <template #tools>
+                  <div v-if="sessionIntent === 'search'" class="wb-modes" role="group" aria-label="追问方式">
+                    <button
+                      v-for="mode in ['guided', 'direct']"
+                      :key="mode"
+                      type="button"
+                      :disabled="chatBusy || switching || !session.result"
+                      :aria-pressed="session.mode === mode"
+                      @click="flow.setPracticeMode(mode)"
+                    >
+                      {{ mode === 'guided' ? '引导学习' : '直接讲解' }}
+                    </button>
+                  </div>
+                  <span v-else class="wb-composer-tag">概念精讲</span>
+                </template>
+              </WorkbenchComposer>
+            </div>
+          </div>
+        </template>
       </template>
 
+      <!-- HOME / SUBJECT DASHBOARD VIEW -->
       <section v-else class="wb-lane wb-home">
         <div class="wb-home-intro">
           <div v-if="subject" class="wb-subject-scope">
-            <button type="button" class="wb-link" @click="openHome()">‹ 全部学科</button>
+            <button type="button" class="wb-back-pill" @click="openHome()">
+              <UiIcon name="arrow-left" :size="14" />
+              <span>全部学科</span>
+            </button>
           </div>
-          <h1>{{ subject ? subject.name : '今天学什么？' }}</h1>
-          <p class="wb-lead">{{ subject ? subject.topics : '先问一个知识点，或从题库里找一道题。' }}</p>
+          <div class="wb-hero-title-row">
+            <span v-if="subject" class="wb-hero-subj-icon" :data-tone="subject.key">
+              <SubjectIcon :subject="subject.key" :size="26" />
+            </span>
+            <h1>{{ subject ? subject.name : '探问有径，循序精研' }}</h1>
+          </div>
+          <p class="wb-lead">{{ subject ? subject.topics : '输入计算机知识点或题目，查讲解、找思路，也可以练习同考点变式。' }}</p>
         </div>
 
         <p v-if="routeNotice" class="wb-notice wb-warning" role="status">{{ routeNotice }}</p>
-        <WorkbenchComposer ref="composer" v-model="draft" v-model:intent="intent"
-          :placeholder="intent === 'concept' ? '输入你想弄懂的问题…' : '输入题干或关键词…'"
-          @send="submit" />
+
+        <WorkbenchComposer
+          ref="composer"
+          v-model="draft"
+          v-model:intent="intent"
+          :placeholder="intent === 'concept' ? '输入想弄懂的计算机概念或原理…' : '输入题干、题库题号或考点关键词…'"
+          @send="submit"
+        />
+
         <div class="wb-suggestions">
-          <button v-if="intent === 'concept'" type="button" @click="fillExample(exampleSubject.example, 'concept')">
-            <span aria-hidden="true">↗</span>{{ exampleSubject.example }}
+          <button v-if="intent === 'concept'" type="button" class="wb-sug-chip" @click="fillExample(exampleSubject.example, 'concept')">
+            <UiIcon name="spark" :size="13" />
+            <span>{{ exampleSubject.example }}</span>
           </button>
-          <button v-else type="button" @click="fillExample(exampleSubject.search, 'search')">
-            <span class="wb-i wb-i-search" aria-hidden="true"></span>{{ exampleSubject.search }}
+          <button v-else type="button" class="wb-sug-chip" @click="fillExample(exampleSubject.search, 'search')">
+            <UiIcon name="search" :size="13" />
+            <span>{{ exampleSubject.search }}</span>
           </button>
-          <RouterLink v-if="!subject || subject.key === 'co'" class="wb-secondary" :to="quizEntry">
-            {{ DEFAULT_QUIZ_TITLE }}小测 <span aria-hidden="true">↗</span>
-          </RouterLink>
         </div>
 
+        <section class="wb-sets-entry" aria-label="题单入口">
+          <div class="wb-section-heading">
+            <h2>题单演练</h2>
+            <RouterLink v-if="!subject || subject.key === 'co'" class="wb-link wb-set-example" :to="quizEntry">
+              {{ DEFAULT_QUIZ_TITLE }}小测 <UiIcon name="arrow-up-right" :size="13" />
+            </RouterLink>
+          </div>
+          <div class="wb-sets-grid">
+            <RouterLink class="wb-set-card" :to="quizLibraryEntry">
+              <span class="wb-set-icon wb-set-icon-real"><UiIcon name="book-open" :size="19" /></span>
+              <div class="wb-set-copy">
+                <strong>题库演练</strong>
+                <p>选四门科目之一，抽取 3 或 5 道已核验题。交卷后可问 AI 复盘。</p>
+              </div>
+              <UiIcon name="arrow-up-right" :size="16" class="wb-set-arrow" />
+            </RouterLink>
+            <RouterLink class="wb-set-card wb-set-card-sim" :to="quizVariantEntry">
+              <span class="wb-set-icon wb-set-icon-sim"><UiIcon name="spark" :size="19" /></span>
+              <div class="wb-set-copy">
+                <strong>同考点变式</strong>
+                <p>做题卡住时，直接从当前题生成一道经盲解复核的模拟题。</p>
+              </div>
+              <UiIcon name="arrow-up-right" :size="16" class="wb-set-arrow" />
+            </RouterLink>
+          </div>
+        </section>
+
+        <!-- 4-Subject Visual Grid -->
         <section v-if="!subject" class="wb-subjects">
-          <h2>我的学科</h2>
+          <div class="wb-section-heading">
+            <h2>四科专攻</h2>
+            <span v-if="healthState.questions != null" class="wb-bank-pill">题库收录 {{ healthState.questions }} 题</span>
+          </div>
           <div class="wb-subject-grid">
-            <button v-for="item in subjects" :key="item.key" type="button" class="wb-subject-card" @click="openHome(item.key)">
-              <span class="wb-subject-icon" :data-tone="item.key" aria-hidden="true">{{ item.mark }}</span>
-              <span class="wb-subject-detail"><strong>{{ item.name }}</strong><small>{{ item.topics }}</small></span>
-              <span class="wb-subject-arrow" aria-hidden="true">↗</span>
+            <button
+              v-for="item in subjectStats"
+              :key="item.key"
+              type="button"
+              class="wb-subject-card"
+              :data-tone="item.key"
+              @click="openHome(item.key)"
+            >
+              <div class="wb-subject-card-top">
+                <span class="wb-subject-icon" :data-tone="item.key" aria-hidden="true">
+                  <SubjectIcon :subject="item.key" :size="22" />
+                </span>
+                <span class="wb-subject-arrow" aria-hidden="true"><UiIcon name="arrow-up-right" :size="16" /></span>
+              </div>
+              <div class="wb-subject-detail">
+                <strong>{{ item.name }}</strong>
+                <p>{{ item.topics }}</p>
+              </div>
+              <div class="wb-subject-meter">
+                <span class="wb-meter-track">
+                  <span class="wb-meter-fill" :style="{ width: Math.max(item.barWidth, item.count ? 14 : 0) + '%' }" />
+                </span>
+                <span class="wb-meter-label">{{ item.count ? `${item.count} 条记录` : '开始探索' }}</span>
+              </div>
             </button>
           </div>
         </section>
 
+        <!-- Recent Sessions -->
         <section v-if="scopedRecent.length" class="wb-home-recent">
-          <div class="wb-section-heading"><h2>继续学习</h2>
+          <div class="wb-section-heading">
+            <h2>继续学习</h2>
             <button class="wb-link" type="button" @click="openPage('history')">全部记录</button>
           </div>
           <ul class="wb-records">
             <li v-for="record in scopedRecent.slice(0, 3)" :key="record.id">
               <button type="button" class="wb-record" @click="openRecord(record)">
-                <strong>{{ record.stem }}</strong><span aria-hidden="true">↗</span>
+                <strong>{{ record.stem }}</strong>
+                <UiIcon name="arrow-up-right" :size="15" />
               </button>
             </li>
           </ul>
@@ -874,37 +1333,44 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
+    <!-- Right Sources Drawer -->
     <aside v-if="sourcesOpen" class="wb-sources" aria-label="学习资料">
-      <div class="wb-sources-head"><h2>学习资料</h2>
-        <button type="button" class="wb-icon-button" aria-label="收起学习资料" @click="sourcesOpen = false">×</button>
+      <div class="wb-sources-head">
+        <h2>依据与资料</h2>
+        <button type="button" class="wb-icon-button" aria-label="收起学习资料" @click="sourcesOpen = false">
+          <UiIcon name="close" :size="16" />
+        </button>
       </div>
+
       <section v-if="inSession && (question || session.similar.length)" class="wb-source-section">
-        <h3>题库结果</h3>
+        <h3>题库出处</h3>
         <dl v-if="question" class="wb-source-facts">
           <div><dt>题号</dt><dd>{{ question.questionId }}</dd></div>
           <div v-if="question.chapter"><dt>章节</dt><dd>{{ question.chapter }}</dd></div>
-          <div v-if="question.sourceRef"><dt>题库来源</dt><dd>{{ question.sourceRef }}</dd></div>
+          <div v-if="question.sourceRef"><dt>来源</dt><dd>{{ question.sourceRef }}</dd></div>
         </dl>
         <p v-else class="wb-note">找到 {{ session.similar.length }} 道相似题。</p>
       </section>
+
       <section class="wb-source-section">
-        <h3>本轮资料</h3>
+        <h3>本轮引用</h3>
         <ul v-if="inSession && citations.length" class="wb-citations">
           <li v-for="citation in citations" :key="citation">{{ citation }}</li>
         </ul>
         <details v-if="inSession && slices.length" class="wb-slices">
-          <summary>查看 {{ slices.length }} 个相关片段</summary>
+          <summary>查看 {{ slices.length }} 个个人资料片段</summary>
           <p v-for="(slice, index) in slices" :key="index">{{ slice }}</p>
         </details>
         <div v-if="!inSession || (!citations.length && !slices.length)" class="wb-source-empty">
-          <span class="wb-doc-mark" aria-hidden="true"><span class="wb-i wb-i-file"></span></span>
-          <strong>{{ inSession ? '暂无引用资料' : '资料引用会出现在这里' }}</strong>
+          <span class="wb-doc-mark" aria-hidden="true"><UiIcon name="file-text" :size="16" /></span>
+          <strong>{{ inSession ? '本轮未引用外部资料' : '资料依据会在此展示' }}</strong>
           <button type="button" class="wb-secondary" @click="selectFile">导入资料</button>
         </div>
       </section>
-      <section v-if="inSession && !session.answerCollapsed && session.lastReply?.toolResult" class="wb-source-section">
-        <h3>计算核对</h3>
-        <pre>{{ session.lastReply.toolResult }}</pre>
+
+      <section v-if="activeToolResult" class="wb-source-section">
+        <h3>求解器核验</h3>
+        <CalculationVisual :tool-result="activeToolResult" />
       </section>
     </aside>
   </div>

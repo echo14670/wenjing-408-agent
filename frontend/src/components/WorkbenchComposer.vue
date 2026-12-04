@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 const draft = defineModel({ type: String, required: true })
 const intent = defineModel('intent', { type: String, required: true })
@@ -46,25 +47,30 @@ function onEnter(event) {
     <div class="wb-composer-bar">
       <div v-if="!compact" class="wb-intents" role="group" aria-label="输入用途">
         <button type="button" :aria-pressed="intent === 'concept'" @click="intent = 'concept'">
-          <span class="wb-i wb-i-chat" aria-hidden="true"></span> 问知识点
+          <UiIcon name="chat" :size="15" /> 问知识点
         </button>
         <button type="button" :aria-pressed="intent === 'search'" @click="intent = 'search'">
-          <span class="wb-i wb-i-search" aria-hidden="true"></span> 搜题
+          <UiIcon name="search" :size="15" /> 搜题
         </button>
       </div>
       <slot v-else name="tools" />
       <div class="wb-send-group">
-        <span v-if="!busy && !compact" class="wb-key-hint">Enter 发送</span>
         <button v-if="busy" type="button" class="wb-send wb-stop" aria-label="停止生成" @click="emit('stop')">
-          停止生成
+          <UiIcon name="stop" :size="13" /> 停止生成
         </button>
         <button v-else-if="compact && resumable && !draft.trim()" type="button" class="wb-send"
-          aria-label="继续生成" title="继续生成" @click="emit('resume')">
-          <span aria-hidden="true">▶</span>
+          aria-label="继续生成" @click="emit('resume')">
+          继续生成 <UiIcon name="send" :size="14" />
         </button>
-        <button v-else type="submit" class="wb-send" :disabled="!canSend"
-          :aria-label="compact ? '发送追问' : (intent === 'concept' ? '发送问题' : '搜索题库')">
-          {{ compact ? '发送' : (intent === 'concept' ? '提问' : '搜索') }}
+        <button
+          v-else
+          type="submit"
+          class="wb-send"
+          :disabled="!canSend"
+          :aria-label="compact ? '发送追问' : (intent === 'concept' ? '发送问题' : '搜索题库')"
+        >
+          <span>{{ compact ? '发送' : (intent === 'concept' ? '提问' : '搜索') }}</span>
+          <UiIcon :name="compact || intent === 'concept' ? 'send' : 'search'" :size="14" />
         </button>
       </div>
     </div>

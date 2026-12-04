@@ -287,27 +287,27 @@ function useSaved(id) {
 }
 .model-dialog::backdrop { background: #0911229c; }
 .model-workbench {
-  --panel: #fff;
-  --surface: #f6f8fc;
-  --field: #f8faff;
-  --line: #dfe4ed;
-  --text: #202124;
-  --muted: #4e5868;
-  --accent: #2858a0;
-  --hover: #edf2fa;
-  --active: #e7effd;
-  --action: #2858a0;
-  --action-hover: #1b417e;
-  --action-text: #fff;
-  --button-line: #c5cfde;
-  --active-line: #577dbb;
-  --placeholder: #626d7e;
-  --success: #2c634d;
-  --error: #922e22;
+  --panel: #FFFFFF;
+  --surface: #FAF9F6;
+  --field: #FAF9F6;
+  --line: #E7E2D8;
+  --text: #1C1917;
+  --muted: #57534E;
+  --accent: #1E3A5F;
+  --hover: #EFEBE3;
+  --active: #E8EFF8;
+  --action: #1E3A5F;
+  --action-hover: #142843;
+  --action-text: #FFFFFF;
+  --button-line: #D6D0C4;
+  --active-line: #3B669C;
+  --placeholder: #8A847C;
+  --success: #15803D;
+  --error: #B91C1C;
   color-scheme: light;
-  box-shadow: 0 18px 65px #26395428;
+  box-shadow: 0 20px 60px rgba(28, 25, 23, 0.16);
 }
-.model-workbench::backdrop { background: #24324a62; }
+.model-workbench::backdrop { background: rgba(28, 25, 23, 0.36); }
 .model-dialog h2, .model-dialog h3, .model-dialog p { margin: 0; }
 .model-dialog button, .model-dialog input, .model-dialog select { font: inherit; }
 .model-dialog button { cursor: pointer; }

@@ -8,6 +8,7 @@
     context_chunks: string[]
     continue_from: string（可选，已生成的回答）
     quiz_review: QuizReviewRequest（可选，交卷后的复盘上下文）
+    quiz_hint: QuizHintRequest（可选，交卷前的单题提示）
 
 响应：
     reply, tool_result, citations
@@ -17,9 +18,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.schemas.quiz import QuizReviewRequest
+from app.schemas.quiz import QuizHintRequest, QuizReviewRequest
 
 ChatMode = Literal["direct", "guided"]
 ChatRole = Literal["user", "assistant"]
@@ -39,6 +40,13 @@ class ChatRequest(BaseModel):
     context_chunks: list[str] = Field(default_factory=list, max_length=20)
     continue_from: str = Field(default="", max_length=100_000)
     quiz_review: QuizReviewRequest | None = None
+    quiz_hint: QuizHintRequest | None = None
+
+    @model_validator(mode="after")
+    def validate_quiz_hint(self) -> ChatRequest:
+        if self.quiz_hint is not None and (self.mode != "guided" or self.quiz_review is not None):
+            raise ValueError("交卷前的单题提示必须使用引导模式")
+        return self
 
     @field_validator("question_id")
     @classmethod

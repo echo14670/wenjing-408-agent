@@ -12,6 +12,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QuizPanel from '@/components/QuizPanel.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import { useWjQuizStore } from '@/store/wjQuiz'
 import { DEFAULT_QUIZ_ID, attemptSummary } from '@/utils/quiz'
 import { attemptRoute } from '@/constants/routes'
@@ -24,10 +25,15 @@ const quizId = computed(() => typeof route.query.quiz === 'string' && route.quer
   ? route.query.quiz.trim() : quizStore.getAttempt(attemptId.value)?.quizId ?? DEFAULT_QUIZ_ID)
 const attempts = computed(() => quizStore.listAttempts(quizId.value)
   .filter(item => item.attemptId !== attemptId.value).slice(0, 8).map(attemptSummary))
+const focusQuestion = computed(() => typeof route.query.focus === 'string' ? route.query.focus : '')
+const parentAttempt = computed(() => typeof route.query.parent === 'string'
+  ? quizStore.getAttempt(route.query.parent) : null)
+const returnQuestion = computed(() => typeof route.query.returnTo === 'string' ? route.query.returnTo : '')
 
 function onAttemptChange(id) {
-  const query = { quiz: quizId.value }
+  const query = { ...route.query, quiz: quizId.value }
   if (id) query.attempt = id
+  else delete query.attempt
   if ((route.query.attempt ?? '') === (query.attempt ?? '')) return
   void router.replace({ name: 'quiz', query })
 }
@@ -39,14 +45,35 @@ function openAttempt(id) {
 function backToWorkbench() {
   void router.push({ name: 'workbench', query: {} })
 }
+
+function startVariant(paper, questionId) {
+  const location = attemptRoute('', paper.quizId)
+  if (attemptId.value) {
+    location.query.parent = attemptId.value
+    location.query.returnTo = questionId
+  }
+  void router.push(location)
+}
+
+const parentRoute = computed(() => {
+  if (!parentAttempt.value) return null
+  const location = attemptRoute(parentAttempt.value.attemptId, parentAttempt.value.quizId)
+  if (returnQuestion.value) location.query.focus = returnQuestion.value
+  return location
+})
 </script>
 
 <template>
-  <QuizPanel class="quiz-page" :key="quizId + ':' + attemptId" :quiz-id="quizId" :attempt-id="attemptId"
-    @attempt-change="onAttemptChange">
+  <QuizPanel class="quiz-page" :key="quizId + ':' + attemptId + ':' + focusQuestion" :quiz-id="quizId"
+    :attempt-id="attemptId" :focus-question="focusQuestion" @attempt-change="onAttemptChange" @variant="startVariant">
     <template #navigation>
       <nav class="quiz-back" aria-label="小测导航">
-        <RouterLink class="wb-link" :to="{ name: 'workbench', query: { view: 'quizzes' } }">← 返回题组</RouterLink>
+        <RouterLink v-if="parentRoute" class="wb-link" :to="parentRoute">
+          <UiIcon name="arrow-left" :size="13" /> 返回原题和作答
+        </RouterLink>
+        <RouterLink class="wb-link" :to="{ name: 'workbench', query: { view: 'quizzes' } }">
+          <UiIcon name="arrow-left" :size="13" /> 返回题组
+        </RouterLink>
         <button type="button" class="wb-link" @click="backToWorkbench">返回学习工作台</button>
       </nav>
     </template>
@@ -72,7 +99,7 @@ function backToWorkbench() {
 <style scoped>
 .quiz-page { --wb-text: var(--wb-ink); }
 .quiz-back { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 17px; }
-.quiz-back .wb-link { font-size: 13px; }
+.quiz-back .wb-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 .quiz-history { margin-top: 23px; padding-top: 15px; border-top: 1px solid var(--wb-border); }
 .quiz-history h2 { font-size: 15px; }
 </style>

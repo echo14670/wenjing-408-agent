@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import { generateQuiz } from '@/api/quiz'
 import { errorText } from '@/api/errors'
 import { attemptRoute } from '@/constants/routes'
@@ -8,8 +9,12 @@ import { useWjQuizStore } from '@/store/wjQuiz'
 import { SUBJECTS } from '@/utils/subjects'
 import { ATTEMPT_STATUS, DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE, attemptSummary } from '@/utils/quiz'
 
-const props = defineProps({ subjectKey: { type: String, default: 'co' } })
+const props = defineProps({
+  subjectKey: { type: String, default: 'co' },
+  showVariantGuide: Boolean
+})
 const subject = ref(props.subjectKey)
+watch(() => props.subjectKey, key => { subject.value = key })
 const count = ref(3)
 const pending = ref(false)
 const failure = ref('')
@@ -47,8 +52,17 @@ async function generate() {
 <template>
   <section class="quiz-library">
     <h1>小测练习</h1>
+    <p class="wb-lead">选科目组卷，做题时随时求助，完成后回看作答。</p>
+    <div v-if="showVariantGuide" class="quiz-library-guide">
+      <UiIcon name="spark" :size="20" />
+      <div>
+        <h2>怎么练同考点变式</h2>
+        <p>先打开一套小测，在任意题下点「练一道同考点变式」。做完新题可以回到原来的作答。</p>
+      </div>
+    </div>
     <div class="quiz-library-launch">
       <form class="quiz-library-card" @submit.prevent="generate">
+        <span class="wb-set-icon wb-set-icon-real"><UiIcon name="book-open" :size="19" /></span>
         <h2>从题库组卷</h2>
         <p class="wb-note">按学科抽取已核验单选题。</p>
         <div class="quiz-library-fields">
@@ -72,7 +86,8 @@ async function generate() {
         <p v-if="failure" class="wb-notice wb-warning" role="alert">{{ failure }}</p>
       </form>
       <div class="quiz-library-card">
-        <span class="wb-note">固定题组 · 3 题</span>
+        <span class="wb-set-icon"><UiIcon name="quiz" :size="19" /></span>
+        <span class="wb-note">示例题组 · 3 题</span>
         <h2>{{ DEFAULT_QUIZ_TITLE }}</h2>
         <p class="wb-note">练习 Cache 映射、地址划分和平均访存时间。</p>
         <RouterLink class="wb-secondary" :to="attemptRoute('', DEFAULT_QUIZ_ID)">开始固定小测</RouterLink>
@@ -112,7 +127,10 @@ async function generate() {
 
 <style scoped>
 .quiz-library-launch { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; }
-.quiz-library-card { display: grid; justify-items: start; align-content: start; gap: 9px; min-width: 0; padding: 16px; border: 1px solid var(--wb-border); border-radius: 9px; background: var(--wb-paper); }
+.quiz-library-card { display: grid; justify-items: start; align-content: start; gap: 9px; min-width: 0; padding: 18px; border: 1px solid var(--wb-border); border-radius: 13px; background: var(--wb-paper); }
+.quiz-library-guide { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 14px; border: 1px solid var(--wb-border); border-radius: 12px; background: var(--wb-soft); color: var(--wb-ink); }
+.quiz-library-guide > svg { flex: 0 0 auto; color: var(--wb-accent); }
+.quiz-library-guide p { margin: 4px 0 0; color: var(--wb-muted); }
 .quiz-library h1 { font-size: 28px; }
 .quiz-library h2 { font-size: 16px; }
 .quiz-library-fields { display: flex; flex-wrap: wrap; gap: 8px 12px; }

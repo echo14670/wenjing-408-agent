@@ -9,7 +9,7 @@ export const DEFAULT_QUIZ_ID = 'co-memory-01'
 export const DEFAULT_QUIZ_TITLE = '存储器层次结构'
 export function quizSubjectId(quizId) {
   if (quizId === DEFAULT_QUIZ_ID) return 'co'
-  return /^bank-(ds|co|os|cn)-[0-9a-f]{32}$/.exec(quizId)?.[1] ?? null
+  return /^(?:bank|variant)-(ds|co|os|cn)-[0-9a-f]{32}$/.exec(quizId)?.[1] ?? null
 }
 
 export const ATTEMPT_STATUS = Object.freeze({ draft: 'draft', submitted: 'submitted' })
@@ -32,6 +32,7 @@ export function normalizeQuiz(raw) {
             stem,
             options,
             sourceRef: String(q.source_ref ?? '').trim(),
+            variantKind: ['computed', 'bank'].includes(q.variant_kind) ? q.variant_kind : null,
             index: i + 1
           }
         })

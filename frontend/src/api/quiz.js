@@ -9,7 +9,7 @@
  * 错误由统一客户端 client.js 抛 AppError，页面负责显示可读原因并保留作答。
  */
 import { request } from './client'
-import { API_PATHS, quizPath, quizSubmitPath } from './paths'
+import { API_PATHS, quizPath, quizSolutionPath, quizSubmitPath, quizVariantPath } from './paths'
 import { normalizeQuiz, normalizeQuizResult, buildSubmitPayload } from '../utils/quiz'
 
 /** 出卷：只取作答所需字段 */
@@ -38,6 +38,25 @@ export async function generateQuiz(subject, questionCount) {
     url: API_PATHS.quizGenerate,
     method: 'POST',
     data: { subject, question_count: questionCount }
+  })
+  return readQuiz(raw)
+}
+
+export function fetchQuizSolution(quiz, questionId, signal) {
+  return request({
+    url: quizSolutionPath(quiz.quizId, questionId),
+    method: 'GET',
+    params: { version: quiz.version },
+    signal
+  })
+}
+
+export async function generateQuizVariant(quiz, questionId, signal) {
+  const raw = await request({
+    url: quizVariantPath(quiz.quizId),
+    method: 'POST',
+    data: { version: quiz.version, question_id: questionId },
+    signal
   })
   return readQuiz(raw)
 }

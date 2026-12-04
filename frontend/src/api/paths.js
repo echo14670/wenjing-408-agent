@@ -47,3 +47,11 @@ export function quizPath(quizId) {
 export function quizSubmitPath(quizId) {
   return `${quizPath(quizId)}/submit`
 }
+
+export function quizSolutionPath(quizId, questionId) {
+  return `${quizPath(quizId)}/questions/${encodeURIComponent(questionId)}/solution`
+}
+
+export function quizVariantPath(quizId) {
+  return `${quizPath(quizId)}/variant`
+}
