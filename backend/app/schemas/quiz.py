@@ -21,6 +21,7 @@ class QuizQuestion(BaseModel):
     stem: str
     options: list[str] = Field(default_factory=list)
     source_ref: str = ""
+    variant_kind: Literal["computed", "bank"] | None = None
 
 
 class QuizResponse(BaseModel):

@@ -13,6 +13,7 @@ const props = defineProps({
   submitted: { type: Boolean, default: false }
 })
 const emit = defineEmits(['variant'])
+const variantLabel = computed(() => props.question.variantKind === 'bank' ? '练一道同考点题' : '练一道同考点变式')
 const busy = ref('')
 const error = ref('')
 const hint = ref('')
@@ -77,7 +78,7 @@ function requestVariant() {
 </script>
 
 <template>
-  <section class="quiz-help" aria-label="当前题的学习帮助">
+  <section v-if="!submitted || question.variantKind" class="quiz-help" aria-label="当前题的学习帮助">
     <div class="quiz-help-actions">
       <template v-if="!submitted">
         <button class="wb-secondary" type="button" :disabled="!!busy" @click="requestHint">
@@ -88,12 +89,12 @@ function requestVariant() {
           {{ disclosure ? '收起答案解析' : '查看答案解析' }}
         </button>
       </template>
-      <button class="wb-secondary" type="button" :disabled="!!busy" @click="requestVariant">
+      <button v-if="question.variantKind" class="wb-secondary" type="button" :disabled="!!busy" @click="requestVariant">
         <UiIcon name="spark" :size="14" />
-        {{ busy === 'variant' ? '正在生成并复核…' : '练一道同考点变式' }}
+        {{ busy === 'variant' ? '正在打开练习…' : variantLabel }}
       </button>
     </div>
-    <p v-if="busy === 'variant'" class="wb-note" role="status">变式会打开新的练习，当前作答会保留。</p>
+    <p v-if="busy === 'variant'" class="wb-note" role="status">打开新练习后会保留当前作答。</p>
     <p v-if="error" class="wb-notice wb-warning" role="alert">{{ error }}</p>
     <div v-if="hint && !submitted" class="wb-rich quiz-help-content" aria-label="AI 提示" v-html="hintHtml"></div>
     <div v-if="disclosure && solution && !submitted" class="quiz-help-content">

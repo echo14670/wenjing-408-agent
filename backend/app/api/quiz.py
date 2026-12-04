@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-from asyncio import timeout
 from functools import lru_cache
 from pathlib import Path
 from random import sample
@@ -13,10 +12,8 @@ from string import ascii_uppercase
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, status
 
-from app.api.model_config import configured_client, require_profiles
-from app.core.config import get_settings
 from app.deps import get_question_store
 from app.schemas.question import Question
 
@@ -33,9 +30,7 @@ from app.schemas.quiz import (
     QuizSubmitRequest,
     QuizSubmitResponse,
 )
-from app.services.agent import LLMNotConfiguredError, LLMUpstreamError, OpenAICompatibleClient
-from app.services.model_profiles import ModelConfigError
-from app.services.quiz_variant import VariantRejected, generate_variant
+from app.services.quiz_variant import find_variant_source, is_quiz_bank_question, make_computed_variant
 
 router = APIRouter(prefix="/api", tags=["quiz"])
 
@@ -74,6 +69,11 @@ def _get_quiz(quiz_id: str) -> dict:
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "quiz_not_found", "message": f"题组不存在：{quiz_id}"},
         )
+    if quiz_id.startswith("variant-") and quiz.get("verified_variant") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail={"code": "quiz_variant_expired", "message": "旧模拟题已停用。可返回原题，重新打开同考点练习。"},
+        )
     return quiz
 
 
@@ -91,15 +91,20 @@ def _get_snapshot(quiz: dict, version: str) -> dict:
 
 
 def _question_sheet(quiz_id: str, version: str, snapshot: dict) -> QuizResponse:
-    questions = [
-        QuizQuestion(
-            question_id=q["question_id"],
-            stem=q["stem"],
-            options=q["options"],
-            source_ref=q["source_ref"],
-        )
-        for q in snapshot["questions"]
-    ]
+    variant_sheet = quiz_id.startswith("variant-")
+    bank = [] if variant_sheet else get_question_store().questions
+    subject = SUBJECT_NAMES[_subject_id(quiz_id)]
+    questions = []
+    for question in snapshot["questions"]:
+        source = None if variant_sheet else find_variant_source(question, subject, bank)
+        variant_kind = "bank" if isinstance(source, Question) else "computed" if source else None
+        questions.append(QuizQuestion(
+            question_id=question["question_id"],
+            stem=question["stem"],
+            options=question["options"],
+            source_ref=question["source_ref"],
+            variant_kind=variant_kind,
+        ))
     return QuizResponse(
         quiz_id=quiz_id,
         version=version,
@@ -114,10 +119,7 @@ def generate_quiz(payload: QuizGenerateRequest) -> QuizResponse:
     eligible = {
         q.question_id: q
         for q in get_question_store().questions
-        if q.subject == subject and q.is_verified() and q.question_type == "single_choice"
-        and 2 <= len(q.options) <= len(ascii_uppercase)
-        and q.answer.strip() in list(ascii_uppercase[:len(q.options)])
-        and q.solution.strip()
+        if q.subject == subject and is_quiz_bank_question(q)
     }
     if len(eligible) < payload.question_count:
         raise HTTPException(
@@ -132,9 +134,11 @@ def generate_quiz(payload: QuizGenerateRequest) -> QuizResponse:
     return _save_generated(f"bank-{payload.subject}-{uuid4().hex}", snapshot)
 
 
-def _save_generated(quiz_id: str, snapshot: dict) -> QuizResponse:
+def _save_generated(quiz_id: str, snapshot: dict, *, verified_variant: bool = False) -> QuizResponse:
     version = "1"
     saved = {"current_version": version, "versions": {version: snapshot}}
+    if verified_variant:
+        saved["verified_variant"] = True
     try:
         GENERATED_QUIZ_DIR.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix="writing-", dir=GENERATED_QUIZ_DIR) as temp:
@@ -195,44 +199,26 @@ def build_quiz_hint(request: QuizHintRequest) -> QuizReviewContext:
 
 
 @router.post("/quiz/{quiz_id}/variant", response_model=QuizResponse, status_code=status.HTTP_201_CREATED)
-async def create_quiz_variant(
-    quiz_id: str,
-    payload: QuizQuestionRef,
-    request: Request,
-    user_api_key: str | None = Header(default=None, alias="X-User-LLM-Key"),
-    model_profile: str | None = Header(default=None, alias="X-Wenjing-Model-Profile", max_length=64),
-) -> QuizResponse:
+def create_quiz_variant(quiz_id: str, payload: QuizQuestionRef) -> QuizResponse:
     seed = _find_question(quiz_id, payload.version, payload.question_id)
     subject = _subject_id(quiz_id)
-    if not seed.get("knowledge_points"):
-        bank_question = get_question_store().get_question(payload.question_id)
-        if bank_question and bank_question.is_verified() and bank_question.stem == seed["stem"]:
-            seed = {**seed, "knowledge_points": bank_question.knowledge_points}
-    try:
-        if model_profile:
-            profile = require_profiles(request).get(model_profile)
-            client = configured_client(profile.base_url, profile.model, profile.api_key)
-        else:
-            settings = get_settings()
-            key = (user_api_key or settings.llm_api_key or "").strip()
-            if not key or not settings.llm_model:
-                raise LLMNotConfiguredError("请先在模型配置中选择可用模型。")
-            client = OpenAICompatibleClient.from_settings(settings, api_key=key)
-        async with timeout(105):
-            variant = await generate_variant(client, seed, SUBJECT_NAMES[subject])
-    except ModelConfigError as error:
-        raise HTTPException(error.status_code, str(error)) from error
-    except LLMNotConfiguredError as error:
-        raise HTTPException(503, {"code": "llm_not_configured", "message": str(error)}) from error
-    except VariantRejected as error:
-        raise HTTPException(422, {"code": "quiz_variant_rejected", "message": str(error)}) from error
-    except TimeoutError as error:
-        raise HTTPException(504, {"code": "quiz_variant_timeout", "message": "生成或复核超时，可以稍后重试。"}) from error
-    except LLMUpstreamError as error:
-        raise HTTPException(502, {"code": "llm_upstream_error", "message": str(error)}) from error
+    subject_name = SUBJECT_NAMES[subject]
+    source = None if quiz_id.startswith("variant-") else find_variant_source(
+        seed, subject_name, get_question_store().questions,
+    )
+    if source is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "quiz_variant_unavailable", "message": "这道题暂无可判分的同考点练习，原题作答已保留。"},
+        )
+    if isinstance(source, Question):
+        question = source.model_dump(include=SNAPSHOT_FIELDS)
+        title = f"{subject_name} · 同考点练习"
+    else:
+        question = make_computed_variant(source, seed["question_id"])
+        title = f"{subject_name} · 同考点变式"
     return _save_generated(
-        f"variant-{subject}-{uuid4().hex}",
-        {"title": f"{SUBJECT_NAMES[subject]} · 模拟变式", "questions": [variant]},
+        f"variant-{subject}-{uuid4().hex}", {"title": title, "questions": [question]}, verified_variant=True,
     )
 
 

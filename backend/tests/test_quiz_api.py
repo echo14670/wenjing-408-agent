@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
 from pathlib import Path
 from shutil import copyfile
@@ -199,114 +200,111 @@ def test_quiz_solution_resolves_a_single_question_in_the_requested_version(clien
     assert client.get(base + "/COP005/solution", params={"version": "99"}).status_code == 400
 
 
-@pytest.fixture
-def variant_model(monkeypatch):
-    class FakeModel:
-        def __init__(self):
-            self.calls = []
-            self.candidate = {
-                "stem": "两个 Cache 地址的块内偏移相同，标记也相同，但索引不同。下列哪项成立？",
-                "options": ["位于不同缓存组", "指向同一缓存行", "主存地址完全相同", "两个地址没有块内偏移"],
-                "answer": "A",
-            }
-            self.review = {
-                "same_concept": True, "well_posed": True, "unique_answer": True, "answer": "A",
-                "solution": "索引直接选中缓存组，因此索引不同一定进入不同组。",
-            }
-
-        async def complete(self, *, system, messages):
-            data = json.loads(messages[-1]["content"])
-            self.calls.append(data)
-            return json.dumps(self.review if "variant" in data else self.candidate, ensure_ascii=False)
-
-    fake = FakeModel()
-    monkeypatch.setattr(quiz.get_settings(), "llm_model", "fixture")
-    monkeypatch.setattr(quiz.OpenAICompatibleClient, "from_settings", lambda *_args, **_kwargs: fake)
-    return fake
-
-
-def _create_variant(client):
+def _create_variant(client, question_id, quiz_id="co-memory-01"):
     return client.post(
-        "/api/quiz/co-memory-01/variant",
-        json={"version": "1", "question_id": "COP005"},
-        headers={"X-User-LLM-Key": "test"},
+        f"/api/quiz/{quiz_id}/variant",
+        json={"version": "1", "question_id": question_id},
     )
 
 
-def test_variant_reuses_persistent_quiz_sheet_and_grader(client, variant_model):
-    response = _create_variant(client)
+@pytest.mark.parametrize("seed", ["COP005", "COP006", "COP007"])
+def test_computed_variant_has_one_answer_and_keeps_its_snapshot(client, monkeypatch, seed):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    original = client.get("/api/quiz/co-memory-01").json()
+    parent = next(card for card in original["questions"] if card["question_id"] == seed)
+
+    response = _create_variant(client, seed)
     assert response.status_code == 201
+    assert parent["variant_kind"] == "computed"
     sheet = response.json()
     assert sheet["quiz_id"].startswith("variant-co-")
-    assert len(sheet["questions"]) == 1
-    card = sheet["questions"][0]
+    card, = sheet["questions"]
     assert "answer" not in card and "solution" not in card
-    review_input = variant_model.calls[1]
-    assert "COP005" in card["source_ref"]
-    assert set(review_input["variant"]) == {"stem", "options"}
-    assert "answer" not in review_input["source"]
-    route = f"/api/quiz/{sheet['quiz_id']}"
+    assert card["stem"] != parent["stem"]
+    assert card["variant_kind"] is None
+
+    # 按实际出卷的条件独立计算，避免测试复用出题服务的实现。
+    values = [int(n) for n in re.findall(r"\d+", card["stem"])]
+    if seed == "COP005":
+        bits, block_bytes = values
+        expected = (2 ** bits) * block_bytes
+    elif seed == "COP006":
+        capacity_kb, block_bytes, bits = values
+        expected = capacity_kb * 1024 // block_bytes // (2 ** bits)
+    else:
+        hit_rate, cache_time, average = values
+        expected = (average - cache_time) * 100 // (100 - hit_rate)
+
+    options = [int(re.search(r"\d+", item).group()) for item in card["options"]]
+    assert len(set(options)) == len(options) == 4
+    assert options.count(expected) == 1
+
+    route = f'/api/quiz/{sheet["quiz_id"]}'
     assert client.get(route, params={"version": "1"}).json() == sheet
-    payload = {"version": "1", "attempt_id": "variant-practice", "answers": {card["question_id"]: "A"}}
-    grade = client.post(route + "/submit", json=payload)
-    assert grade.status_code == 200
-    assert grade.json()["score"] == 1
-    assert grade.json()["results"][0]["solution"] == variant_model.review["solution"]
-    payload["answers"]["COP005"] = "A"
-    assert client.post(route + "/submit", json=payload).status_code == 400
+    hint_answer = client.get(route + f'/questions/{card["question_id"]}/solution', params={"version": "1"}).json()
+    for letter, value in zip("ABCD", options, strict=True):
+        result = client.post(route + "/submit", json={
+            "version": "1", "attempt_id": f"variant-{letter}", "answers": {card["question_id"]: letter},
+        })
+        assert result.status_code == 200
+        assert result.json()["score"] == int(value == expected)
+        assert len(result.json()["results"]) == 1
+        if value == expected:
+            assert hint_answer["answer"] == letter
 
 
-@pytest.mark.parametrize("change", [{"answer": "B"}, {"same_concept": False}, {"unique_answer": False}])
-def test_variant_rejects_failed_blind_review(client, variant_model, change):
-    variant_model.review.update(change)
-    response = _create_variant(client)
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "quiz_variant_rejected"
-    assert len(variant_model.calls) == 4
-    assert not quiz.GENERATED_QUIZ_DIR.exists()
-
-def test_variant_uses_bank_concept_without_passing_source_questions_to_model(client, variant_model):
-    response = _create_variant(client)
-    assert response.status_code == 201
-    generation, review = variant_model.calls
-    assert generation["source"]["knowledge_points"] == ["Cache 直接映射地址划分"]
-    assert "stem" not in generation["source"]
-    assert "options" not in generation["source"]
-    assert review["source"] == generation["source"]
-    assert set(review["variant"]) == {"stem", "options"}
+def _write_test_snapshot(quiz_id, question):
+    quiz.GENERATED_QUIZ_DIR.mkdir(exist_ok=True)
+    snapshot = {"current_version": "1", "versions": {"1": {"title": "测试题组", "questions": [question]}}}
+    (quiz.GENERATED_QUIZ_DIR / f"{quiz_id}.json").write_text(json.dumps(snapshot), encoding="utf-8")
 
 
-def test_variant_retries_with_a_new_angle_without_reviewing_a_number_swap(client, variant_model):
-    original_complete = variant_model.complete
-    copied = {
-        "stem": (
-            "某计算机主存容量 2 GB、按字节编址，Cache 数据区容量 32 KB，块大小 32 B，"
-            "采用直接映射。主存地址中块内偏移、Cache 块号、标记字段的位数依次为（　）。"
-        ),
-        "options": ["5、10、16", "6、10、15", "5、9、17", "5、11、15"],
-        "answer": "A",
+def test_same_point_uses_verified_bank_card_without_changing_key(client):
+    source = get_question_store().get_question("NET007")
+    quiz_id = "bank-cn-" + "2" * 32
+    _write_test_snapshot(quiz_id, source.model_dump())
+
+    card, = client.get(f"/api/quiz/{quiz_id}").json()["questions"]
+    assert card["variant_kind"] == "bank"
+    result = _create_variant(client, source.question_id, quiz_id)
+    assert result.status_code == 201
+    sheet = result.json()
+    related, = sheet["questions"]
+    assert related["question_id"] == "NET021"
+    assert related["stem"] != source.stem
+    route = f'/api/quiz/{sheet["quiz_id"]}'
+    solution = client.get(route + "/questions/NET021/solution", params={"version": "1"}).json()
+    assert solution["answer"] == "A"
+    assert "62" in solution["solution"]
+
+
+def test_unsupported_question_cannot_be_scored_as_an_ai_variant(client):
+    source = get_question_store().get_question("DS001")
+    quiz_id = "bank-ds-" + "3" * 32
+    _write_test_snapshot(quiz_id, source.model_dump())
+
+    card, = client.get(f"/api/quiz/{quiz_id}").json()["questions"]
+    assert card["variant_kind"] is None
+    result = _create_variant(client, source.question_id, quiz_id)
+    assert result.status_code == 422
+    assert result.json()["detail"]["code"] == "quiz_variant_unavailable"
+    assert not list(quiz.GENERATED_QUIZ_DIR.glob("variant-*.json"))
+
+
+def test_old_model_variant_with_ambiguous_key_cannot_be_graded(client):
+    quiz_id = "variant-co-" + "4" * 32
+    question = {
+        "question_id": "sim-invalid", "source_ref": "AI 模拟变式",
+        "stem": "Cache 原有 4 组，每组 2 块，块大小 4 B，总容量 16 B；改为 8 组且其他参数不变。",
+        "options": ["组索引多 1 位", "块内偏移不变", "组索引少 1 位", "标记多 2 位"],
+        "answer": "B", "solution": "组索引多 1 位，同时块内偏移不变。",
     }
-
-    async def complete(*, system, messages):
-        if not variant_model.calls:
-            variant_model.calls.append(json.loads(messages[-1]["content"]))
-            return json.dumps(copied, ensure_ascii=False)
-        return await original_complete(system=system, messages=messages)
-
-    variant_model.complete = complete
-    assert _create_variant(client).status_code == 201
-    first, retry, review = variant_model.calls
-    assert first["angle"] != retry["angle"]
-    assert retry["retry_feedback"]
-    assert review["variant"]["stem"] == variant_model.candidate["stem"]
-
-
-def test_variant_rejects_self_contradictory_conditions_even_if_answer_matches(client, variant_model):
-    variant_model.review.update({
-        "well_posed": False,
-        "solution": "题干设定索引位数不变，但组数翻倍后又要求增加索引位数，两个条件无法同时成立。",
+    _write_test_snapshot(quiz_id, question)
+    route = f"/api/quiz/{quiz_id}"
+    result = client.post(route + "/submit", json={
+        "version": "1", "attempt_id": "old-model-variant", "answers": {question["question_id"]: "B"},
     })
-    response = _create_variant(client)
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "quiz_variant_rejected"
-    assert not quiz.GENERATED_QUIZ_DIR.exists()
+    assert result.status_code == 410
+    assert result.json()["detail"]["code"] == "quiz_variant_expired"
+    assert client.get(route).status_code == 410
+    assert client.get(route + f'/questions/{question["question_id"]}/solution', params={"version": "1"}).status_code == 410

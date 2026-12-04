@@ -10,8 +10,6 @@
  */
 import { request } from './client'
 import { API_PATHS, quizPath, quizSolutionPath, quizSubmitPath, quizVariantPath } from './paths'
-import { modelProfileHeaders } from './modelConfig'
-import { CHAT_TIMEOUT_MS } from '@/constants/limits'
 import { normalizeQuiz, normalizeQuizResult, buildSubmitPayload } from '../utils/quiz'
 
 /** 出卷：只取作答所需字段 */
@@ -58,8 +56,6 @@ export async function generateQuizVariant(quiz, questionId, signal) {
     url: quizVariantPath(quiz.quizId),
     method: 'POST',
     data: { version: quiz.version, question_id: questionId },
-    headers: modelProfileHeaders(),
-    timeout: CHAT_TIMEOUT_MS,
     signal
   })
   return readQuiz(raw)

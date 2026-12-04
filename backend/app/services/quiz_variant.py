@@ -1,110 +1,132 @@
-"""按当前小测题目生成一道变式，并以独立请求盲解复核。"""
+"""可按公式验算或从已核验题库直接取题的单题练习。"""
 
 from __future__ import annotations
 
-import json
-import re
-from difflib import SequenceMatcher
+from collections.abc import Callable
+from dataclasses import dataclass
+from random import choice, shuffle
+from string import ascii_uppercase
 from uuid import uuid4
 
-from app.services.agent import LLMClient
-
-_LETTERS = "ABCD"
-_GENERATE = (
-    "为 408 考研学生写一道独立的练习单选题。从给定学科和考点出发，应用指定的出题角度。"
-    "如果附有参考题面，只借鉴它考查的规则，不能沿用原设问或只换数字。"
-    "写全独立作答所需条件；先自行计算或推理，再写一个正确项和三个干扰项。"
-    "只返回一个 JSON 对象。stem 是题干，options 是按顺序对应 A、B、C、D 的四条选项，answer 是实际正确的字母。"
-)
-_ANGLES = (
-    "新场景中给出一项变化，让学生判断哪个结论成立。只考一个核心关系，避免直接问一组位数。",
-    "从一个给定结果反推条件，或比较两种配置并找出差异。重新设计设问与选项。",
-)
-_REVIEW = (
-    "独立审查 variant 这一道 408 单选题。只依据 variant 的题面与选项解题；source 仅用于核对考点。"
-    "先判定条件是否完整且自洽。如果需要舍弃、补充或改写任何条件才能作答，well_posed 必须为 false。"
-    "只有恰好一个选项在全部给定条件下成立时，unique_answer 才能为 true。"
-    "只返回一个 JSON 对象。same_concept、well_posed、unique_answer 是按上述规则判断的布尔值。"
-    "answer 是实际求出的选项字母，不能确认时留空；solution 只写变式的关键依据或缺陷，最多三句话。"
-)
+from app.schemas.question import Question
 
 
-class VariantRejected(Exception):
-    """生成结果不满足变式练习的最低质量要求。"""
+@dataclass(frozen=True)
+class ComputedVariant:
+    stem: str
+    answer: int
+    distractors: tuple[int, ...]
+    unit: str
+    solution: str
 
 
-def _model_object(raw: str) -> dict:
-    text = raw.strip()
-    if text.startswith("```") and text.endswith("```") and "\n" in text:
-        text = text.split("\n", 1)[1][:-3].strip()
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        return {}
-    return data if isinstance(data, dict) else {}
+def _direct_mapping() -> ComputedVariant:
+    index_bits = choice((5, 6, 7, 8))
+    block_bytes = choice((16, 32, 64))
+    cache_lines = 2 ** index_bits
+    capacity = cache_lines * block_bytes
+    return ComputedVariant(
+        stem=f"Cache 采用直接映射，Cache 索引占 {index_bits} 位，每块 {block_bytes} B。Cache 数据区容量是多少？",
+        answer=capacity,
+        distractors=(capacity // 2, capacity * 2, block_bytes),
+        unit="B",
+        solution=f"直接映射中一个索引对应一行，共 2^{index_bits} = {cache_lines} 行。"
+                 f"每行存 {block_bytes} B，因此数据区容量为 {cache_lines} × {block_bytes} = {capacity} B。",
+    )
 
 
-def _skeleton(stem: str) -> str:
-    normalized = re.sub(r"\d+(?:\.\d+)?", "#", stem.lower())
-    return re.sub(r"[^\w#]", "", normalized)
+def _set_associative() -> ComputedVariant:
+    group_bits = choice((5, 6, 7))
+    block_bytes = choice((32, 64, 128))
+    ways = choice((2, 4, 8))
+    sets = 2 ** group_bits
+    cache_lines = sets * ways
+    capacity_kb = cache_lines * block_bytes // 1024
+    return ComputedVariant(
+        stem=f"某组相联 Cache 的数据区容量为 {capacity_kb} KB，块大小为 {block_bytes} B，"
+             f"地址中的组索引占 {group_bits} 位。该 Cache 使用几路组相联？",
+        answer=ways,
+        distractors=tuple(value for value in (1, 2, 4, 8) if value != ways),
+        unit="路",
+        solution=f"组数为 2^{group_bits} = {sets}，总行数为 {capacity_kb} × 1024 ÷ {block_bytes} = {cache_lines}。"
+                 f"每组有 {cache_lines} ÷ {sets} = {ways} 行，所以是 {ways} 路组相联。",
+    )
 
 
-def _candidate(data: dict, source_stem: str) -> tuple[str, list[str], str] | None:
-    stem, options, answer = data.get("stem"), data.get("options"), data.get("answer")
-    if not isinstance(stem, str) or not 16 <= len(stem.strip()) <= 1600:
+def _access_time() -> ComputedVariant:
+    hit_rate = choice((70, 75, 80, 85, 90))
+    cache_time = 2
+    memory_time = choice((20, 40, 60, 80))
+    miss_rate = 100 - hit_rate
+    average = cache_time + miss_rate * memory_time // 100
+    return ComputedVariant(
+        stem=f"某 Cache 的命中率为 {hit_rate}%，每次先访问 Cache，耗时 {cache_time} 个时钟周期，"
+             f"未命中时再访问主存。平均访存时间为 {average} 个时钟周期。每次未命中额外访问主存耗时多少？",
+        answer=memory_time,
+        distractors=(memory_time // 2, memory_time + 10, memory_time * 2),
+        unit="个时钟周期",
+        solution=f"每次都先付出 {cache_time} 个周期；只有 {miss_rate}% 的访问还需要访问主存。"
+                 f"额外主存时间为 ({average} - {cache_time}) ÷ {miss_rate}% = {memory_time} 个周期。",
+    )
+
+
+_COMPUTED = {
+    ("计算机组成原理", "Cache 直接映射地址划分"): _direct_mapping,
+    ("计算机组成原理", "组相联 Cache 地址划分"): _set_associative,
+    ("计算机组成原理", "Cache 命中率与平均访问时间"): _access_time,
+}
+VariantSource = Callable[[], ComputedVariant] | Question
+
+
+def is_quiz_bank_question(question: Question) -> bool:
+    answer = question.answer.strip()
+    return (
+        question.is_verified()
+        and question.question_type == "single_choice"
+        and 2 <= len(question.options) <= len(ascii_uppercase)
+        and len(answer) == 1
+        and answer in ascii_uppercase[:len(question.options)]
+        and bool(question.solution.strip())
+    )
+
+
+def _knowledge_points(seed: dict, questions: list[Question]) -> list[str]:
+    points = seed.get("knowledge_points")
+    if points:
+        return points
+    for question in questions:
+        if question.question_id == seed["question_id"] and question.is_verified() and question.stem == seed["stem"]:
+            return question.knowledge_points
+    return []
+
+
+def find_variant_source(seed: dict, subject: str, questions: list[Question]) -> VariantSource | None:
+    points = _knowledge_points(seed, questions)
+    if not points:
         return None
-    if not isinstance(options, list) or len(options) != len(_LETTERS):
-        return None
-    if any(not isinstance(option, str) or not 1 <= len(option.strip()) <= 400 for option in options):
-        return None
-    choices = [re.sub(r"^[A-Da-d]\s*[.．、:：]\s*", "", option.strip()) for option in options]
-    if any(not choice for choice in choices) or len({re.sub(r"\s+", "", c).casefold() for c in choices}) != len(choices):
-        return None
-    if answer not in tuple(_LETTERS) or SequenceMatcher(None, _skeleton(source_stem), _skeleton(stem)).ratio() >= 0.78:
-        return None
-    return stem.strip(), choices, answer
+    for point in points:
+        if template := _COMPUTED.get((subject, point)):
+            return template
+    related = [
+        question for question in questions
+        if question.question_id != seed["question_id"]
+        and question.stem.strip() != seed["stem"].strip()
+        and question.subject == subject
+        and is_quiz_bank_question(question)
+        and set(points).intersection(question.knowledge_points)
+    ]
+    return choice(related) if related else None
 
 
-async def generate_variant(client: LLMClient, seed: dict, subject: str) -> dict:
-    source_stem = seed["stem"]
-    source = {"subject": subject, "knowledge_points": seed.get("knowledge_points", [])}
-    if not source["knowledge_points"]:
-        source["stem"] = source_stem
-    feedback = ""
-    for angle in _ANGLES:
-        raw = await client.complete(system=_GENERATE, messages=[{
-            "role": "user",
-            "content": json.dumps(
-                {"source": source, "angle": angle, "retry_feedback": feedback}, ensure_ascii=False,
-            ),
-        }])
-        candidate = _candidate(_model_object(raw), source_stem)
-        if candidate is None:
-            feedback = "题面、选项或变式幅度未通过校验，请重写。"
-            continue
-        stem, options, answer = candidate
-        raw = await client.complete(system=_REVIEW, messages=[{
-            "role": "user",
-            "content": json.dumps({"source": source, "variant": {"stem": stem, "options": options}}, ensure_ascii=False),
-        }])
-        review = _model_object(raw)
-        solution = review.get("solution")
-        if (
-            review.get("same_concept") is True
-            and review.get("well_posed") is True
-            and review.get("unique_answer") is True
-            and review.get("answer") == answer
-            and isinstance(solution, str)
-            and 12 <= len(solution.strip()) <= 2000
-        ):
-            return {
-                "question_id": f"sim-{uuid4().hex}",
-                "stem": stem,
-                "options": options,
-                "answer": answer,
-                "solution": solution.strip(),
-                "knowledge_points": source["knowledge_points"],
-                "source_ref": f"AI 模拟变式 · 经模型盲解复核 · 母题 {seed['question_id']}",
-            }
-        feedback = "盲解未确认题面自洽、同考点且仅一项成立，请换一个更明确的设问。"
-    raise VariantRejected("本次生成的变式未通过复核，原题作答已保留，可以重试。")
+def make_computed_variant(template: Callable[[], ComputedVariant], source_id: str) -> dict:
+    problem = template()
+    values = [problem.answer, *problem.distractors]
+    shuffle(values)
+    return {
+        "question_id": f"sim-{uuid4().hex}",
+        "stem": problem.stem,
+        "options": [f"{value} {problem.unit}" for value in values],
+        "answer": ascii_uppercase[values.index(problem.answer)],
+        "solution": problem.solution,
+        "source_ref": f"程序验算变式 · 母题 {source_id}",
+    }

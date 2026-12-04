@@ -32,6 +32,7 @@ export function normalizeQuiz(raw) {
             stem,
             options,
             sourceRef: String(q.source_ref ?? '').trim(),
+            variantKind: ['computed', 'bank'].includes(q.variant_kind) ? q.variant_kind : null,
             index: i + 1
           }
         })
