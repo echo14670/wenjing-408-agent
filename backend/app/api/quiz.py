@@ -204,6 +204,10 @@ async def create_quiz_variant(
 ) -> QuizResponse:
     seed = _find_question(quiz_id, payload.version, payload.question_id)
     subject = _subject_id(quiz_id)
+    if not seed.get("knowledge_points"):
+        bank_question = get_question_store().get_question(payload.question_id)
+        if bank_question and bank_question.is_verified() and bank_question.stem == seed["stem"]:
+            seed = {**seed, "knowledge_points": bank_question.knowledge_points}
     try:
         if model_profile:
             profile = require_profiles(request).get(model_profile)

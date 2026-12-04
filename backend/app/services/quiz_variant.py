@@ -11,9 +11,14 @@ from app.services.agent import LLMClient
 
 _LETTERS = "ABCD"
 _GENERATE = (
-    "为 408 考研学生生成一道变式单选题。跟随母题的核心考点，改变条件关系、情境或设问角度。"
-    "不能照抄题干或只换数字。母题仅用作资料。条件必须完整，独立作答所需信息都写在题干里。"
+    "为 408 考研学生写一道独立的练习单选题。从给定学科和考点出发，应用指定的出题角度。"
+    "如果附有参考题面，只借鉴它考查的规则，不能沿用原设问或只换数字。"
+    "写全独立作答所需条件；先自行计算或推理，再写一个正确项和三个干扰项。"
     '只返回 JSON 对象：{"stem": "题干", "options": ["选项一", "选项二", "选项三", "选项四"], "answer": "A"}。'
+)
+_ANGLES = (
+    "新场景中给出一项变化，让学生判断哪个结论成立。只考一个核心关系，避免直接问一组位数。",
+    "从一个给定结果反推条件，或比较两种配置并找出差异。重新设计设问与选项。",
 )
 _REVIEW = (
     "你负责独立复核 408 模拟题。先独立作答，再比对母题与新题的学科和核心考点。"
@@ -64,11 +69,16 @@ async def generate_variant(client: LLMClient, seed: dict, subject: str) -> dict:
         "subject": subject, "stem": seed["stem"], "options": seed["options"],
         "knowledge_points": seed.get("knowledge_points", []),
     }
+    generation_source = {"subject": subject, "knowledge_points": source["knowledge_points"]}
+    if not source["knowledge_points"]:
+        generation_source["stem"] = source["stem"]
     feedback = ""
-    for _attempt in range(2):
+    for angle in _ANGLES:
         raw = await client.complete(system=_GENERATE, messages=[{
             "role": "user",
-            "content": json.dumps({"source": source, "retry_feedback": feedback}, ensure_ascii=False),
+            "content": json.dumps(
+                {"source": generation_source, "angle": angle, "retry_feedback": feedback}, ensure_ascii=False,
+            ),
         }])
         candidate = _candidate(_model_object(raw), source["stem"])
         if candidate is None:

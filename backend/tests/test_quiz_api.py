@@ -264,3 +264,38 @@ def test_variant_rejects_failed_blind_review(client, variant_model, change):
     assert response.json()["detail"]["code"] == "quiz_variant_rejected"
     assert len(variant_model.calls) == 4
     assert not quiz.GENERATED_QUIZ_DIR.exists()
+
+def test_variant_generates_from_bank_concept_then_reviews_against_source(client, variant_model):
+    response = _create_variant(client)
+    assert response.status_code == 201
+    generation, review = variant_model.calls
+    assert generation["source"]["knowledge_points"] == ["Cache 直接映射地址划分"]
+    assert "stem" not in generation["source"]
+    assert "options" not in generation["source"]
+    assert "主存容量 1 GB" in review["source"]["stem"]
+    assert review["source"]["knowledge_points"] == generation["source"]["knowledge_points"]
+
+
+def test_variant_retries_with_a_new_angle_without_reviewing_a_number_swap(client, variant_model):
+    original_complete = variant_model.complete
+    copied = {
+        "stem": (
+            "某计算机主存容量 2 GB、按字节编址，Cache 数据区容量 32 KB，块大小 32 B，"
+            "采用直接映射。主存地址中块内偏移、Cache 块号、标记字段的位数依次为（　）。"
+        ),
+        "options": ["5、10、16", "6、10、15", "5、9、17", "5、11、15"],
+        "answer": "A",
+    }
+
+    async def complete(*, system, messages):
+        if not variant_model.calls:
+            variant_model.calls.append(json.loads(messages[-1]["content"]))
+            return json.dumps(copied, ensure_ascii=False)
+        return await original_complete(system=system, messages=messages)
+
+    variant_model.complete = complete
+    assert _create_variant(client).status_code == 201
+    first, retry, review = variant_model.calls
+    assert first["angle"] != retry["angle"]
+    assert retry["retry_feedback"]
+    assert review["variant"]["stem"] == variant_model.candidate["stem"]
