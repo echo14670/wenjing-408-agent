@@ -8,7 +8,7 @@ const base = new URL(process.env.HISTORY_BASE_URL || 'http://127.0.0.1:5189')
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname)) {
   throw new Error('请在本地启动工作台与真实后端再跑验收')
 }
-const quizKey = 'wj:v1:quiz:attempts'
+const quizKeyPrefix = 'wj:v1:quiz:attempt:'
 const savedReply = '这是 Alpha 备份中已经保存的讲解。'
 const stem = 'Alpha 历史兼容测试题'
 const alphaBackup = {
@@ -41,6 +41,34 @@ function archivedAnswer(id, title, day, workspaceSubject, subject) {
     updated_at: new Date(Date.UTC(2026, 9, day)).toISOString(),
     result_snapshot: { ...example.result_snapshot, workspaceSubject,
       question: { ...example.result_snapshot.question, stem: title, subject } }
+  }
+}
+
+async function checkTwoTabs(browser) {
+  const context = await browser.newContext()
+  try {
+    const left = await context.newPage()
+    const right = await context.newPage()
+    const home = new URL('/#/', base).href
+    for (const page of [left, right]) {
+      page.setDefaultTimeout(12000)
+      await page.goto(home)
+      await page.getByRole('region', { name: '题单入口' }).waitFor()
+    }
+    const quiz = new URL('/#/quiz', base).href
+    const answer = (page, letter) => page.locator('.quiz-question input[value="' + letter + '"]')
+    await left.goto(quiz)
+    await answer(left, 'A').check()
+    await right.getByRole('link', { name: '存储器层次结构小测' }).click()
+    await answer(right, 'B').check()
+    await left.reload()
+    await left.getByRole('button', { name: '第 1 题，已作答', exact: true }).click()
+    assert.equal(await answer(left, 'A').isChecked(), true)
+    await right.reload()
+    await right.getByRole('button', { name: '第 1 题，已作答', exact: true }).click()
+    assert.equal(await answer(right, 'B').isChecked(), true)
+  } finally {
+    await context.close()
   }
 }
 
@@ -128,15 +156,15 @@ for (const [channel, width] of [['chrome', 1440], ['msedge', 375]]) {
 
     await visit('/#/quiz?quiz=co-memory-01&attempt=missing-draft')
     await page.getByRole('alert').filter({ hasText: /作答记录在当前浏览器中不可用/ }).waitFor()
-    await page.evaluate(({ quizKey, originalId }) => {
-      const attempts = JSON.parse(localStorage.getItem(quizKey))
-      attempts[originalId].result = null
-      localStorage.setItem(quizKey, JSON.stringify(attempts))
-    }, { quizKey, originalId })
+    await page.evaluate(key => {
+      const attempt = JSON.parse(localStorage.getItem(key))
+      attempt.result = null
+      localStorage.setItem(key, JSON.stringify(attempt))
+    }, quizKeyPrefix + originalId)
     await visit(`/#/quiz?quiz=co-memory-01&attempt=${originalId}`)
     await page.reload()
     await page.getByRole('alert').filter({ hasText: /成绩记录在当前浏览器中不可用/ }).waitFor()
-    assert.equal(await page.evaluate(quizKey => Object.keys(JSON.parse(localStorage.getItem(quizKey))).length, quizKey), 2)
+    assert.equal(await page.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix)).length, quizKeyPrefix), 2)
     assert.equal(submissions, 1)
 
     const archiveBackup = { ...alphaBackup, sessions: [
@@ -183,7 +211,8 @@ for (const [channel, width] of [['chrome', 1440], ['msedge', 375]]) {
     assert.equal(await answer('D').isChecked(), true)
     assert.equal(sentChat, 0)
     assert.deepEqual(errors, [])
-    console.log(`PASS ${channel} ${width}px · Alpha 备份 / 草稿与续答 / 真实判分 / 重做 / 历史成绩 / 缺失提示 / 学科归档`)
+    await checkTwoTabs(browser)
+    console.log(`PASS ${channel} ${width}px · Alpha 备份 / 草稿与续答 / 真实判分 / 重做 / 历史成绩 / 缺失提示 / 学科归档 / 双标签草稿恢复`)
   } finally {
     await browser.close()
   }
