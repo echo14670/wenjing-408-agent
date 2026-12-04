@@ -21,6 +21,7 @@ def quiz_catalog(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     deployed = tmp_path / "quiz_catalog.json"
     copyfile(quiz.QUIZ_CATALOG_PATH, deployed)
     monkeypatch.setattr(quiz, "QUIZ_CATALOG_PATH", deployed)
+    monkeypatch.setattr(quiz, "GENERATED_QUIZ_DIR", tmp_path / "generated", raising=False)
     return deployed
 
 
@@ -152,3 +153,37 @@ def test_clean_deployment_grades_from_catalog_without_loading_live_bank(
     assert scored.status_code == 200
     assert scored.json()["score"] == 2
     assert quiz_catalog.read_bytes() == before
+
+@pytest.mark.parametrize(("subject", "name", "count"), [
+    ("ds", "数据结构", 3), ("co", "计算机组成原理", 5),
+    ("os", "操作系统", 3), ("cn", "计算机网络", 5),
+])
+def test_generate_quiz_uses_verified_subject_cards_and_freezes_sheet(client, monkeypatch, subject, name, count):
+    response = client.post("/api/quiz/generate", json={"subject": subject, "question_count": count})
+
+    assert response.status_code == 201
+    sheet = response.json()
+    cards = sheet["questions"]
+    assert len({card["question_id"] for card in cards}) == count
+    bank = get_question_store()
+    picked = [bank.get_question(card["question_id"]) for card in cards]
+    assert all(q and q.subject == name and q.is_verified() and q.question_type == "single_choice" for q in picked)
+    assert all("answer" not in card and "solution" not in card for card in cards)
+    answers = {q.question_id: q.answer for q in picked}
+    monkeypatch.setattr(picked[0], "answer", "D" if picked[0].answer != "D" else "A")
+
+    route = f"/api/quiz/{sheet['quiz_id']}"
+    assert client.get(route, params={"version": sheet["version"]}).json() == sheet
+    grade = client.post(route + "/submit", json={
+        "version": sheet["version"], "attempt_id": "generated-attempt", "answers": answers,
+    })
+    assert grade.status_code == 200
+    assert grade.json()["score"] == count
+
+
+@pytest.mark.parametrize("payload", [
+    {"subject": "unknown", "question_count": 3},
+    {"subject": "ds", "question_count": 20},
+])
+def test_generate_quiz_rejects_unsupported_filters(client, payload):
+    assert client.post("/api/quiz/generate", json=payload).status_code == 422

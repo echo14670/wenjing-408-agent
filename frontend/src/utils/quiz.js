@@ -7,6 +7,11 @@
 
 export const DEFAULT_QUIZ_ID = 'co-memory-01'
 export const DEFAULT_QUIZ_TITLE = '存储器层次结构'
+export function quizSubjectId(quizId) {
+  if (quizId === DEFAULT_QUIZ_ID) return 'co'
+  return /^bank-(ds|co|os|cn)-[0-9a-f]{32}$/.exec(quizId)?.[1] ?? null
+}
+
 export const ATTEMPT_STATUS = Object.freeze({ draft: 'draft', submitted: 'submitted' })
 
 /** 出卷响应归一化：后端字段缺失时降级，不抛错；绝不从别处补答案 */

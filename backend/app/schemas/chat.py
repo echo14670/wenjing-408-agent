@@ -6,6 +6,8 @@
     user_answer
     mode: direct | guided
     context_chunks: string[]
+    continue_from: string（可选，已生成的回答）
+    quiz_review: QuizReviewRequest（可选，交卷后的复盘上下文）
 
 响应：
     reply, tool_result, citations
@@ -16,6 +18,8 @@ from __future__ import annotations
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.quiz import QuizReviewRequest
 
 ChatMode = Literal["direct", "guided"]
 ChatRole = Literal["user", "assistant"]
@@ -33,6 +37,8 @@ class ChatRequest(BaseModel):
     user_answer: str = Field(default="", max_length=4000)
     mode: ChatMode
     context_chunks: list[str] = Field(default_factory=list, max_length=20)
+    continue_from: str = Field(default="", max_length=100_000)
+    quiz_review: QuizReviewRequest | None = None
 
     @field_validator("question_id")
     @classmethod

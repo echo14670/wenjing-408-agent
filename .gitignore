@@ -9,6 +9,7 @@
 
 # Secrets and local environment overrides.
 /backend/.local/
+/backend/data/.generated-quizzes/
 .env
 .env.*
 !**/.env.example

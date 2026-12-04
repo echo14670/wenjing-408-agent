@@ -2,7 +2,7 @@
  * 小测作答状态（Beta §08）。
  *
  * 数据分两层：
- *   - 这里只存本机草稿与成绩：attempt_id / 题组版本 / 所选项 / 后端判分结果；
+ *   - 保存本机草稿、成绩和交卷后的独立复盘对话；
  *   - 标准答案与解析只在交卷响应里出现，出卷阶段前端手里根本没有，也不会猜。
  *
  * 与学习记录的边界（和龚巍斌约定）：本 store 暴露 getAttempt / listAttempts /
@@ -17,6 +17,15 @@ import { ATTEMPT_STATUS, attemptSummary, cleanAnswers } from '@/utils/quiz'
 
 const KEY = `${STORAGE_PREFIX}:quiz:attempts`
 const MAX_ATTEMPTS = 50
+const MAX_REVIEW_MESSAGES = 24
+
+function normalizeReviewMessages(messages) {
+  if (!Array.isArray(messages)) return []
+  return messages.filter(message =>
+    typeof message?.id === 'string' && typeof message.content === 'string' &&
+    ['user', 'assistant'].includes(message.role)
+  ).slice(-MAX_REVIEW_MESSAGES)
+}
 
 function loadAttempts() {
   const raw = readJSON(KEY)
@@ -35,6 +44,7 @@ function loadAttempts() {
       score: Number(item.score) || 0,
       total: Number(item.total) || 0,
       result: item.result ?? null,
+      reviewMessages: normalizeReviewMessages(item.reviewMessages),
       createdAt: Number(item.createdAt) || Date.now(),
       updatedAt: Number(item.updatedAt) || Date.now()
     }
@@ -67,6 +77,7 @@ export const useWjQuizStore = defineStore('wjQuiz', () => {
       score: 0,
       total: 0,
       result: null,
+      reviewMessages: [],
       createdAt: now,
       updatedAt: now
     }
@@ -99,6 +110,15 @@ export const useWjQuizStore = defineStore('wjQuiz', () => {
     attempt.score = Number(result?.score) || 0
     attempt.total = Number(result?.total) || questions.length || 0
     attempt.result = result ?? null
+    attempt.updatedAt = Date.now()
+    persist()
+    return true
+  }
+
+  function saveReviewMessages(attemptId, messages) {
+    const attempt = attempts.value[attemptId]
+    if (attempt?.status !== ATTEMPT_STATUS.submitted) return false
+    attempt.reviewMessages = normalizeReviewMessages(messages)
     attempt.updatedAt = Date.now()
     persist()
     return true
@@ -139,6 +159,7 @@ export const useWjQuizStore = defineStore('wjQuiz', () => {
     createAttempt,
     saveAnswer,
     markSubmitted,
+    saveReviewMessages,
     getAttempt,
     listAttempts,
     summaryOf,

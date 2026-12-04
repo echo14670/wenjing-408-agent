@@ -1,9 +1,11 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownExport from '@/components/MarkdownExport.vue'
 import WorkbenchBackup from '@/components/WorkbenchBackup.vue'
 import WorkbenchComposer from '@/components/WorkbenchComposer.vue'
+import WorkbenchNavIcon from '@/components/WorkbenchNavIcon.vue'
+import QuizLibrary from '@/components/QuizLibrary.vue'
 import ModelConfigDialog from '@/components/layout/ModelConfigDialog.vue'
 import QuestionShareButton from '@/components/QuestionShareButton.vue'
 import LearningHistory from '@/components/LearningHistory.vue'
@@ -14,14 +16,17 @@ import { usePracticeList } from '@/composables/usePracticeList'
 import { UNCLASSIFIED_SUBJECT, useLearningHistory } from '@/composables/useLearningHistory'
 import { attemptRoute } from '@/constants/routes'
 import { useWjPracticeStore } from '@/store/wjPractice'
+import { useWjQuizStore } from '@/store/wjQuiz'
 import { useAnswerFlow } from '@/composables/useAnswerFlow'
 import { useMaterialsStore } from '@/store/materials'
 import { useSessionStore } from '@/store/session'
 import { useWjHistoryStore } from '@/store/wjHistory'
 import { useWjMaterialsStore } from '@/store/wjMaterials'
 import { renderRich } from '@/utils/md'
-import { DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE } from '@/utils/quiz'
+import { DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE, quizSubjectId } from '@/utils/quiz'
 import '@/styles/workbench.css'
+
+const QuizView = defineAsyncComponent(() => import('@/views/QuizView.vue'))
 
 const subjects = [
   { key: 'ds', name: '数据结构', mark: '数', topics: '线性表 · 树与图 · 排序', example: '二叉树的层序遍历是怎么做的？', search: '二叉树 层序遍历' },
@@ -37,6 +42,7 @@ const flow = useAnswerFlow({ streamReplies: true })
 const { replyDraft } = flow
 const history = useWjHistoryStore()
 const quizEntry = attemptRoute('', DEFAULT_QUIZ_ID)
+const quizStore = useWjQuizStore()
 const materials = useWjMaterialsStore()
 const materialLibrary = useMaterialsStore()
 const draft = ref('')
@@ -63,15 +69,24 @@ const showModelConfig = ref(false)
 const routeNotice = ref('')
 const switching = ref(false)
 const chatBusy = flow.isChatting
+const canContinue = flow.canContinue
 const searchBusy = flow.isLoading
 const similarFailure = flow.similarFailure
 const practiceStore = useWjPracticeStore()
 const recommendations = usePracticeList()
 const { status: practiceStatus, candidates, notice: practiceNotice } = recommendations
 
-const page = computed(() => ['history', 'materials'].includes(route.query.view) ? route.query.view : 'home')
+const page = computed(() => {
+  if (route.name === 'quiz') return 'quiz'
+  return ['history', 'materials', 'quizzes'].includes(route.query.view) ? route.query.view : 'home'
+})
+const onQuizPage = computed(() => page.value === 'quiz' || page.value === 'quizzes')
 const subject = computed(() => {
   if (route.query.subject) return subjects.find(item => item.key === route.query.subject)
+  if (page.value === 'quiz') {
+    const id = route.query.quiz || quizStore.getAttempt(route.query.attempt)?.quizId || DEFAULT_QUIZ_ID
+    return subjects.find(item => item.key === quizSubjectId(id))
+  }
   if (route.query.sid !== session.historyId) return
   const name = session.result?.workspaceSubject || session.question?.subject
   return subjects.find(item => item.name === name)
@@ -143,7 +158,7 @@ const modelName = computed(() => {
   if (healthState.status === 'unconfigured') return '模型待配置'
   return '模型状态未知'
 })
-const pageTitle = computed(() => ({ materials: '我的资料', history: '学习记录' })[page.value]
+const pageTitle = computed(() => ({ materials: '我的资料', history: '学习记录', quizzes: '小测练习', quiz: '小测练习' })[page.value]
   || (inSession.value ? (sessionIntent.value === 'concept' ? '知识点问答' : '搜题与练习') : (subject.value?.name || '首页')))
 
 function subjectKey(name) {
@@ -218,6 +233,14 @@ function resetSession() {
 }
 
 watch(() => route.fullPath, (path, previousPath) => {
+  if (route.name === 'quiz') {
+    if (!previousPath?.startsWith('/quiz')) {
+      resetSession()
+      sourcesOpen.value = false
+    }
+    navOpen.value = false
+    return
+  }
   if (route.name !== 'workbench') return
   const { sid, q, mode, practice } = route.query
   if (previousPath !== undefined && page.value === 'home' && typeof sid === 'string' && session.historyId === sid && session.rawInput) return
@@ -341,9 +364,13 @@ const renderedMessages = computed(() => session.visibleMessages.map(message => {
   return { ...message, markdown, html: renderRich(markdown) }
 }))
 const shownMessages = computed(() => {
-  if (!chatBusy.value || !replyDraft.value) return renderedMessages.value
-  return [...renderedMessages.value, {
-    id: 'current-chat-draft',
+  if (!chatBusy.value) return renderedMessages.value
+  const last = session.messages.at(-1)
+  const replacing = last?.stopped ? last.id : null
+  const messages = replacing ? renderedMessages.value.filter(m => m.id !== replacing) : renderedMessages.value
+  if (!replyDraft.value) return messages
+  return [...messages, {
+    id: replacing ?? 'current-chat-draft',
     role: 'assistant',
     kind: 'final',
     html: renderRich(visibleReplyMarkdown(replyDraft.value)),
@@ -473,13 +500,16 @@ onBeforeUnmount(() => {
       <nav class="wb-nav">
         <button class="wb-nav-row" type="button" :class="{ 'wb-selected': page === 'home' && !subject && !inSession }"
           :aria-current="page === 'home' && !subject && !inSession ? 'page' : undefined"
-          @click="openHome()"><span class="wb-i wb-i-home" aria-hidden="true"></span> 首页</button>
+          @click="openHome()"><WorkbenchNavIcon name="home" /> 首页</button>
+        <button class="wb-nav-row" type="button" :class="{ 'wb-selected': onQuizPage }"
+          :aria-current="onQuizPage ? 'page' : undefined"
+          @click="openPage('quizzes', subject?.key)"><WorkbenchNavIcon name="quiz" /> 小测练习</button>
         <button class="wb-nav-row" type="button" :class="{ 'wb-selected': page === 'history' }"
           :aria-current="page === 'history' ? 'page' : undefined"
-          @click="openPage('history')"><span class="wb-i wb-i-clock" aria-hidden="true"></span> 学习记录</button>
+          @click="openPage('history')"><WorkbenchNavIcon name="history" /> 学习记录</button>
         <button class="wb-nav-row" type="button" :class="{ 'wb-selected': page === 'materials' }"
           :aria-current="page === 'materials' ? 'page' : undefined"
-          @click="openPage('materials')"><span class="wb-i wb-i-file" aria-hidden="true"></span> 我的资料</button>
+          @click="openPage('materials')"><WorkbenchNavIcon name="materials" /> 我的资料</button>
       </nav>
 
       <div class="wb-nav-section">
@@ -491,7 +521,7 @@ onBeforeUnmount(() => {
             <div class="wb-archive-heading">
               <button type="button" class="wb-nav-row" :class="{ 'wb-selected': subject?.key === item.key }"
                 @click="openHome(item.key)">
-                <span class="wb-subject-dot" :data-tone="item.key" aria-hidden="true"></span>{{ item.name }}
+                <WorkbenchNavIcon :name="item.key" />{{ item.name }}
               </button>
               <button type="button" class="wb-icon-button wb-archive-toggle" :aria-controls="'archive-' + item.key"
                 :aria-expanded="!!openArchives[item.key]" :aria-label="item.name + '学习记录'"
@@ -528,8 +558,14 @@ onBeforeUnmount(() => {
       </div>
       <div class="wb-sidebar-footer">
         <button type="button" class="wb-config" aria-haspopup="dialog" @click="showModelConfig = true">
-          <span class="wb-model-dot" :class="{ 'wb-connected': selectedModel || healthState.llmConfigured }" aria-hidden="true"></span>
-          <span class="wb-config-label"><strong>模型配置</strong><small :title="modelName">{{ modelName }}</small></span>
+          <WorkbenchNavIcon name="settings" />
+          <span class="wb-config-label">
+            <strong>模型配置</strong>
+            <span class="wb-config-model">
+              <span class="wb-model-dot" :class="{ 'wb-connected': selectedModel || healthState.llmConfigured }" aria-hidden="true"></span>
+              <small :title="modelName">{{ modelName }}</small>
+            </span>
+          </span>
         </button>
       </div>
     </aside>
@@ -552,8 +588,9 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <main ref="pageScroll" class="wb-main" :class="{ 'wb-main-session': inSession }">
-      <section v-if="page === 'history'" class="wb-lane wb-management">
+    <main ref="pageScroll" class="wb-main" :class="{ 'wb-main-session': inSession || page === 'quiz' }">
+      <QuizView v-if="page === 'quiz'" />
+      <section v-else-if="page === 'history'" class="wb-lane wb-management">
         <h1>学习记录</h1>
         <p class="wb-lead">继续答疑、接着做未交卷的小测，或查看上次成绩。</p>
         <div class="wb-history-filter">
@@ -568,6 +605,8 @@ onBeforeUnmount(() => {
           @open-session="openRecord" @remove-session="removeRecord" />
         <WorkbenchBackup kind="history" />
       </section>
+
+      <QuizLibrary v-else-if="page === 'quizzes'" class="wb-lane wb-management" :subject-key="subject?.key" />
 
       <section v-else-if="page === 'materials'" class="wb-lane wb-management">
         <h1>我的资料</h1>
@@ -767,9 +806,9 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <WorkbenchComposer v-if="composerOpen" ref="composer" v-model="draft" v-model:intent="intent"
-              compact :busy="chatBusy" :available="session.canFollowUp && !switching"
+              compact :busy="chatBusy" :available="session.canFollowUp && !switching" :resumable="canContinue"
               :placeholder="question ? '写下你的思路，或追问题目的某一步…' : '继续追问…'"
-              @send="submit" @stop="stopGeneration">
+              @send="submit" @stop="stopGeneration" @resume="flow.continueChat()">
               <template #tools>
                 <div v-if="sessionIntent === 'search'" class="wb-modes" role="group" aria-label="追问方式">
                   <button v-for="mode in ['guided', 'direct']" :key="mode" type="button"

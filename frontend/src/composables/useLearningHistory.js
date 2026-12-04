@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { attemptRoute } from '@/constants/routes'
 import { useWjQuizStore } from '@/store/wjQuiz'
-import { attemptSummary, DEFAULT_QUIZ_ID } from '@/utils/quiz'
+import { attemptSummary, quizSubjectId } from '@/utils/quiz'
 
 export const UNCLASSIFIED_SUBJECT = 'unclassified'
 
@@ -30,7 +30,7 @@ export function useLearningHistory(sessions, subjects) {
         title: summary.title || '固定题组小测',
         detail: `小测 · ${summary.status} · ${summary.detail} · 版本 ${summary.version}`,
         updatedAt: summary.updatedAt,
-        subjectId: summary.quizId === DEFAULT_QUIZ_ID ? 'co' : UNCLASSIFIED_SUBJECT,
+        subjectId: quizSubjectId(summary.quizId) ?? UNCLASSIFIED_SUBJECT,
         route: attemptRoute(summary.attemptId, summary.quizId)
       }
     })

@@ -56,7 +56,7 @@ try {
       const data = config.url === '/search'
         ? { match_type: match, question_data: match === 'original' ? question : null, similar_questions: match === 'similar' ? [{ question_id: 'REF-2', stem: '仅供参考的另一道题' }] : [] }
         : config.url === '/upload' ? { task_id: 'empty-upload', extracted_text: '', failure_details: ['未能识别文件'] }
-          : { reply: '请先列出你需要比较的网络前缀条件。', tool_result: '', citations: [] }
+          : { reply: (body?.continue_from ?? '') + '请先列出你需要比较的网络前缀条件。', tool_result: '', citations: [] }
       return { data, status: 200, statusText: 'OK', headers: {}, config }
     }
     try {
@@ -270,6 +270,58 @@ try {
     assert.equal(session.chatStatus, 'stopped')
     assert.ok(session.messages.some(m => m.stopped && m.content.includes('已经生成一半')))
   })
+
+  await check('被中断的回答恢复后续写在同一条消息，失败后仍可继续',
+    async ({ flow, session, requests, setHold, release, setFail }) => {
+      setHold(true)
+      const pending = flow.load({ q: stem, mode: 'direct', fresh: true })
+      await new Promise(resolve => setTimeout(resolve, 30))
+      flow.replyDraft.value = '已经写出的第一步。\n'
+      assert.ok(flow.stopChat())
+      release()
+      await pending
+      const sid = session.historyId
+      const paused = session.messages.at(-1)
+      const prefix = paused.content
+      const restored = useAnswerFlow()
+      assert.ok(restored.resume(sid))
+      assert.equal(restored.canContinue.value, true)
+
+      setHold(false)
+      setFail(true)
+      assert.equal(await restored.continueChat(), false)
+      assert.equal(restored.canContinue.value, true)
+      assert.equal(session.messages.at(-1).content, prefix)
+
+      setFail(false)
+      assert.equal(await restored.continueChat(), true)
+      const resumed = requests.filter(r => r.url === '/chat').at(-1).body
+      assert.equal(resumed.continue_from, prefix)
+      assert.deepEqual(resumed.session_messages, [{ role: 'user', content: stem }])
+      assert.equal(session.historyId, sid)
+      assert.equal(session.messages.length, 1)
+      assert.equal(session.messages[0].id, paused.id)
+      assert.ok(session.messages[0].content.startsWith('已经写出的第一步。\n'))
+      assert.equal(session.messages[0].stopped, false)
+      assert.equal(restored.canContinue.value, false)
+    })
+  await check('未收到文字就停止时，继续会重新请求这轮引导而不添加追问',
+    async ({ flow, session, requests, setHold, release }) => {
+      setHold(true)
+      const pending = flow.load({ q: stem, mode: 'guided', fresh: true })
+      await new Promise(resolve => setTimeout(resolve, 30))
+      assert.ok(flow.stopChat())
+      release()
+      await pending
+      assert.ok(flow.canContinue.value)
+      setHold(false)
+      assert.ok(await flow.continueChat())
+      assert.equal(session.messages.length, 1)
+      assert.equal(session.messages[0].kind, 'hint')
+      const resumed = requests.filter(r => r.url === '/chat').at(-1).body
+      assert.equal(resumed.continue_from, undefined)
+      assert.deepEqual(resumed.session_messages, [{ role: 'user', content: stem }])
+    })
 
   await check('旧历史没有检索快照时继续答疑不覆盖已有消息', async ({ flow, history, session }) => {
     const old = history.createSession({ mode: 'guided', questionStem: stem })

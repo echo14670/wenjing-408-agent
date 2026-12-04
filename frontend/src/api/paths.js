@@ -29,7 +29,8 @@ export const API_PATHS = Object.freeze({
   /** 题目详情：GET `${API_PATHS.question}/${question_id}`，优先用 questionPath() 拼 */
   question: '/question',
   /** 固定题组小测：出卷与交卷，见 docs/api-contract.md §7 */
-  quiz: '/quiz'
+  quiz: '/quiz',
+  quizGenerate: '/quiz/generate'
 })
 
 /** 题目详情路径（对 id 做 URL 编码，避免特殊字符污染路径） */

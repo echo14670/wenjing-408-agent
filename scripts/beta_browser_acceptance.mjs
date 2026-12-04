@@ -87,7 +87,8 @@ try {
   await quizPage.waitForURL(url => url.hash.startsWith('#/quiz'))
   const radios = quizPage.getByRole('radio')
   for (const [index, letter] of ['A', 'B', 'B'].entries()) {
-    await radios.nth(index * 4 + letter.charCodeAt(0) - 65).check()
+    if (index) await quizPage.getByRole('button', { name: '下一题', exact: true }).click()
+    await radios.nth(letter.charCodeAt(0) - 65).check()
   }
   await quizPage.getByRole('button', { name: '交卷', exact: true }).click()
   const score = quizPage.getByRole('status').filter({ hasText: '本次得分' })

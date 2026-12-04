@@ -6,6 +6,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -27,12 +30,28 @@ class QuizResponse(BaseModel):
     questions: list[QuizQuestion]
 
 
+class QuizGenerateRequest(BaseModel):
+    subject: Literal["ds", "co", "os", "cn"]
+    question_count: Literal[3, 5] = 3
+
+
 class QuizSubmitRequest(BaseModel):
     """POST /api/quiz/{quiz_id}/submit 入参。"""
 
     version: str
     attempt_id: str
     answers: dict[str, str] = Field(..., description="按题号提交的选项，如 {COP005: A}")
+
+
+class QuizReviewRequest(QuizSubmitRequest):
+    quiz_id: str = Field(min_length=1, max_length=128)
+    question_id: str = Field(min_length=1, max_length=128)
+
+
+@dataclass(frozen=True)
+class QuizReviewContext:
+    prompt: str
+    citation: str
 
 
 class QuizResultItem(BaseModel):

@@ -36,6 +36,11 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
     detectConflict(session.question?.answer ?? '', session.lastReply?.reply ?? '').map(d => d.raw))
   const isLoading = computed(() => session.status === 'loading')
   const isChatting = computed(() => session.chatStatus === 'loading')
+  const pausedReply = computed(() => {
+    const last = session.messages.at(-1)
+    return session.chatStatus === 'stopped' && last?.role === 'assistant' && last.stopped ? last : null
+  })
+  const canContinue = computed(() => Boolean(pausedReply.value) && session.canFollowUp && !practice.switching)
   function statusOf(result) {
     if (result.empty) return 'empty'
     return result.matchType === 'original' ? 'success' : result.matchType === 'similar' ? 'similar' : 'miss'
@@ -49,10 +54,10 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
     session.chunkTokens = materials.tokensOf(chunks)
     return chunks
   }
-  function buildSessionMessages() {
+  function buildSessionMessages(messages = session.messages) {
     const scope = session.result?.workspaceIntent === 'concept' && session.result.workspaceSubject
     const content = scope ? '学科背景：' + scope + '\n' + session.rawInput : session.rawInput
-    return buildChatMessages(content, session.messages, session.mode === 'guided' && session.answerRevealed)
+    return buildChatMessages(content, messages, session.mode === 'guided' && session.answerRevealed)
   }
   function persist() {
     if (!session.result) return
@@ -80,14 +85,16 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
     replyDraft.value = ''
     return ++sequence
   }
-  async function requestChat(mySeq, demoReply = '') {
+  async function requestChat(mySeq, demoReply = '', paused = null) {
     // 同一会话连续发送时先中止上一条，避免两个流同时写 replyDraft。
     activeChat?.abort()
     const controller = new AbortController()
     activeChat = controller
-    replyDraft.value = ''
     const mode = session.mode
     const hintOnly = mode === 'guided' && session.answerCollapsed
+    const kind = hintOnly ? 'hint' : 'final'
+    const prefix = !session.answerCollapsed && paused?.kind === 'final' ? paused.content : ''
+    replyDraft.value = prefix
     session.chatStatus = 'loading'
     session.chatError = null
     if (session.result?.workspaceIntent) session.restoredFromHistory = false
@@ -101,7 +108,8 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
       : undefined
     try {
       const reply = await sendChat({
-        session_messages: buildSessionMessages(),
+        session_messages: buildSessionMessages(paused ? session.messages.slice(0, -1) : session.messages),
+        ...(prefix ? { continue_from: prefix } : {}),
         question_id: session.isOriginal ? session.question?.questionId ?? null : null,
         user_answer: session.myThought, mode,
         context_chunks: ensureContext(session.rawInput)
@@ -110,15 +118,16 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
       const content = demoReply || reply.reply
       const text = hintOnly ? stripAnswerLeak(content, session.question?.answer ?? '') : content
       session.lastReply = { ...reply, reply: text, toolResult: hintOnly ? '' : reply.toolResult }
-      session.addMessage({ role: 'assistant', content: text,
-        kind: hintOnly ? 'hint' : 'final', citations: reply.citations.map(c => c.text) })
+      const answer = { role: 'assistant', content: text, kind, citations: reply.citations.map(c => c.text) }
+      if (paused) Object.assign(paused, answer, { stopped: false })
+      else session.addMessage(answer)
       session.chatStatus = 'success'
       persist()
       return true
     } catch (err) {
       if (!isCurrent()) return false
       session.chatError = err
-      session.chatStatus = err.kind === 'timeout' ? 'timeout' : 'error'
+      session.chatStatus = paused ? 'stopped' : err.kind === 'timeout' ? 'timeout' : 'error'
       persist()
       return false
     } finally {
@@ -135,16 +144,19 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
   function stopChat() {
     const controller = activeChat
     if (!controller) return false
-    const partial = replyDraft.value.trim()
+    const partial = replyDraft.value
     const hintOnly = session.mode === 'guided' && session.answerCollapsed
     // 没收到分片也要留一条“这一轮已停止”的记录，否则用户回看时看不出提示被中断。
-    const text = partial
+    const text = partial.trim()
       ? (hintOnly ? stripAnswerLeak(partial, session.question?.answer ?? '') : partial)
       : ''
-    session.addMessage({
+    const answer = {
       role: 'assistant', content: text,
       kind: hintOnly ? 'hint' : 'final', stopped: true, citations: []
-    })
+    }
+    const last = session.messages.at(-1)
+    if (last?.stopped) Object.assign(last, answer)
+    else session.addMessage(answer)
     session.chatStatus = 'stopped'
     session.chatError = null
     activeChat = null // 先断开，中止后的迟到分片与响应都写不回来
@@ -169,7 +181,8 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
     session.lastReply = cached.lastReply
     session.answerRevealed = cached.answerRevealed
     session.status = statusOf(cached.result)
-    const stopped = cached.chatStatus === 'stopped'
+    const stopped = cached.chatStatus === 'stopped' ||
+      (cached.chatStatus === 'loading' && cached.messages.at(-1)?.stopped)
     const unfinished = !stopped && (['error', 'timeout', 'loading'].includes(cached.chatStatus) ||
       cached.messages.at(-1)?.role === 'user' ||
       (cached.result.fromPractice && !cached.result.workspaceIntent &&
@@ -373,8 +386,13 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
     else void requestChat(mySeq, demoReply)
     return true
   }
+  async function continueChat() {
+    if (!canContinue.value) return false
+    return requestChat(sequence, '', pausedReply.value)
+  }
   async function retryChat() {
     if (practice.switching || session.chatStatus === 'loading') return false
+    if (pausedReply.value) return continueChat()
     return requestChat(sequence)
   }
   function retry() {
@@ -397,7 +415,7 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
     similarFailure.value = null
   }
   return { isLoading, isChatting, replyDraft, chatFailure, similarFailure, conflictClaims, retryCount, inDemoMode,
-    abort, stopChat, load, ensure, resume, retry, retryChat, followUp, startPractice, restorePractice, setPracticeMode,
+    abort, stopChat, canContinue, continueChat, load, ensure, resume, retry, retryChat, followUp, startPractice, restorePractice, setPracticeMode,
     ensureContext, revealAnswer }
 }
 

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from app.api.model_config import configured_client, require_profiles
+from app.api.quiz import build_quiz_review
 
 from app.deps import get_chat_service
 from app.schemas.chat import ChatRequest, ChatResponse
@@ -53,6 +54,8 @@ async def chat(
         if model_profile:
             profile = require_profiles(request).get(model_profile)
             options = {"llm_client": configured_client(profile.base_url, profile.model, profile.api_key)}
+        if payload.quiz_review is not None:
+            options["quiz_context"] = build_quiz_review(payload.quiz_review)
         if request.headers.get("accept") == _STREAM_MEDIA_TYPE:
             events = service.stream_chat(payload, **options)
             return StreamingResponse(
