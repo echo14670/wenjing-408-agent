@@ -19,11 +19,18 @@ exit /b 0
 :create_venv
 echo Creating the Python environment...
 py -3.11 --version >nul 2>&1
-if errorlevel 1 (
-    py -3.12 -m venv ".venv"
-) else (
+if not errorlevel 1 (
     py -3.11 -m venv ".venv"
+    exit /b
 )
+py -3.12 --version >nul 2>&1
+if not errorlevel 1 (
+    py -3.12 -m venv ".venv"
+    exit /b
+)
+python -c "import sys; sys.exit(sys.version_info[:2] not in ((3, 11), (3, 12)))" >nul 2>&1
+if errorlevel 1 exit /b 1
+python -m venv ".venv"
 exit /b %errorlevel%
 
 :failed
