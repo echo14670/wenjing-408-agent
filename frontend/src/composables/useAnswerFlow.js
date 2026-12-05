@@ -70,6 +70,11 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
       chatStatus: session.chatStatus, chatError: session.chatError
     })
     session.historyId = record.id
+    const currentMessages = new Map(session.messages.map(message => [message.id, message]))
+    session.messages = record.messages.map(message => {
+      const current = currentMessages.get(message.id)
+      return current ? Object.assign(current, message) : message
+    })
   }
   function revealAnswer() {
     session.answerRevealed = true
@@ -108,7 +113,7 @@ export function useAnswerFlow({ streamReplies = false } = {}) {
       : undefined
     try {
       const reply = await sendChat({
-        session_messages: buildSessionMessages(paused ? session.messages.slice(0, -1) : session.messages),
+        session_messages: buildSessionMessages(paused ? session.messages.filter(message => message.id !== paused.id) : session.messages),
         ...(prefix ? { continue_from: prefix } : {}),
         question_id: session.isOriginal ? session.question?.questionId ?? null : null,
         user_answer: session.myThought, mode,

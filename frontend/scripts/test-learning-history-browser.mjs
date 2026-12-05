@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -179,6 +180,76 @@ async function checkQuizReview(page, paper) {
   }
 }
 
+async function checkSharedAnswer(browser) {
+  const context = await browser.newContext({ acceptDownloads: true })
+  try {
+    const a = await context.newPage()
+    const b = await context.newPage()
+    a.setDefaultTimeout(12000)
+    b.setDefaultTimeout(12000)
+    const historyUrl = new URL('/#/history', base).href
+    const caseTitle = '跨标签答疑验收'
+    const keptTitle = '备份应保留的答疑'
+    const first = '甲的追问'
+    const second = '乙的追问'
+    const responseA = '甲标签页的回复'
+    const responseB = '乙标签页的回复'
+    const input = page => page.getByPlaceholder('写下你的思路，或追问题目的某一步…')
+    const requests = []
+    await context.route('**/api/chat', async route => {
+      const data = route.request().postDataJSON()
+      requests.push(data.session_messages)
+      const reply = data.session_messages.at(-1).content === second ? responseB : responseA
+      await route.fulfill({ json: { reply, tool_result: '', citations: [] } })
+    })
+    await a.goto(historyUrl)
+    await a.getByLabel('选取答疑记录备份').setInputFiles({
+      name: 'shared.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({
+        ...alphaBackup, sessions: [
+          archivedAnswer('shared-conversation', caseTitle, 1, '计算机组成原理', '计算机组成原理'),
+          archivedAnswer('backup-kept', keptTitle, 2),
+        ],
+      })),
+    })
+    await a.getByRole('button', { name: '确认导入备份' }).click()
+    await a.getByRole('list', { name: '本机学习记录' }).getByText(caseTitle, { exact: true }).waitFor()
+    const sameChat = new URL('/#/?sid=shared-conversation', base).href
+    for (const page of [a, b]) {
+      await page.goto(sameChat)
+      await input(page).waitFor()
+    }
+    await input(a).fill(first)
+    await a.getByRole('button', { name: '发送追问' }).click()
+    await a.getByText(responseA, { exact: true }).waitFor()
+    await input(b).fill(second)
+    await b.getByRole('button', { name: '发送追问' }).click()
+    await b.getByText(responseB, { exact: true }).waitFor()
+    assert.equal(requests.length, 2)
+    const contextForB = requests[1].map(message => message.content).join('\n')
+    assert.match(contextForB, /甲的追问/)
+    assert.match(contextForB, /甲标签页的回复/)
+    await a.reload()
+    for (const content of [first, responseA, second, responseB]) {
+      await a.getByText(content, { exact: true }).waitFor()
+    }
+
+    await b.goto(historyUrl)
+    await b.getByRole('list', { name: '本机学习记录' }).getByText(caseTitle, { exact: true }).waitFor()
+    await a.goto(historyUrl)
+    a.once('dialog', dialog => dialog.accept())
+    await a.getByRole('button', { name: '删除记录 ' + caseTitle }).click()
+    await b.getByRole('list', { name: '本机学习记录' }).getByText(caseTitle, { exact: true }).waitFor({ state: 'hidden' })
+    const download = b.waitForEvent('download')
+    await b.getByRole('button', { name: '导出备份' }).click()
+    const exported = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+    assert.deepEqual(exported.sessions.map(session => session.session_id), ['backup-kept'])
+  } finally {
+    await context.close()
+  }
+}
+
 for (const [channel, width] of [['chrome', 1440], ['msedge', 375]]) {
   const browser = await chromium.launch({ channel, headless: true })
   try {
@@ -354,7 +425,8 @@ for (const [channel, width] of [['chrome', 1440], ['msedge', 375]]) {
     await checkOrdinaryVariant(page, base)
     assert.deepEqual(errors, [])
     await checkTwoTabs(browser)
-    console.log(`PASS ${channel} ${width}px · Alpha 备份 / 草稿与续答 / 真实判分 / 重做 / 历史成绩 / 缺失提示 / 学科归档 / 批量删除 / 变式历史返回 / 复盘发送与重试 / 双标签恢复与删除`)
+    await checkSharedAnswer(browser)
+    console.log(`PASS ${channel} ${width}px · Alpha 备份 / 草稿与续答 / 真实判分 / 重做 / 历史成绩 / 缺失提示 / 学科归档 / 批量删除 / 变式历史返回 / 复盘发送与重试 / 双标签草稿与答疑 / 删除后导出`)
   } finally {
     await browser.close()
   }

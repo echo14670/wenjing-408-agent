@@ -132,6 +132,30 @@ try {
       '另一个页面的更新')
     assert.deepEqual(new Set(reloaded.sessions.map(s => s.session_id)), new Set(['A', 'B', 'C']))
   })
+  await check('同一会话跨标签页追问保留双方消息和已更新的同 ID 回复', history => {
+    history.upsertSession(record('A'))
+    const other = fresh()
+    const first = { id: 'a-user', role: 'user', content: '甲先追问', createdAt: 1700000001000 }
+    const stopped = { id: 'a-reply', role: 'assistant', content: '甲的半段回复', stopped: true, createdAt: 1700000002000 }
+    history.upsertSession({ sessionId: 'A', messages: [...history.currentSession.messages, first, stopped] })
+    history.upsertSession({ sessionId: 'A', messages: [...history.currentSession.messages.slice(0, -1),
+      { ...stopped, content: '甲的完整回复', stopped: false }] })
+    const stale = other.sessions[0].messages
+    const second = { id: 'b-user', role: 'user', content: '乙稍后追问', createdAt: 1700000003000 }
+    const reply = { id: 'b-reply', role: 'assistant', content: '乙的回复', createdAt: 1700000004000 }
+    other.upsertSession({ sessionId: 'A', messages: [...stale, second] })
+    other.upsertSession({ sessionId: 'A', messages: [...stale, second, reply] })
+    const saved = fresh().sessions[0].messages
+    assert.deepEqual(saved.map(message => message.content), ['讲解 A', '甲先追问', '甲的完整回复', '乙稍后追问', '乙的回复'])
+    assert.equal(saved[2].stopped, false)
+  })
+  await check('旧标签页导出读取最新记录并过滤其他标签页已删除的会话', history => {
+    history.upsertSession(record('deleted'))
+    const other = fresh()
+    other.upsertSession(record('remote'))
+    other.removeSession('deleted')
+    assert.deepEqual(JSON.parse(history.exportJSON()).sessions.map(session => session.session_id), ['remote'])
+  })
   await check('另一标签页写入新会话不会恢复已删除的记录', history => {
     history.upsertSession(record('removed'))
     const stale = fresh()

@@ -27,6 +27,6 @@ export const useWjHistoryStore = defineStore('wjHistory', () => {
     hasHistory: computed(() => index.value.length > 0), load, getSession, findByQuestion,
     upsert, setCurrent, markReferenceExposed, flush: () => base.persist(),
     remove: id => base.removeSession(id), removeSessions: ids => base.removeSessions(ids),
-    persistenceError,
+    persistenceError, refreshFromStorage: () => base.refreshFromStorage(),
     clear: () => base.clearAll(), exportJSON: () => base.exportJSON() }
 })

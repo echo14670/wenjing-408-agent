@@ -339,3 +339,38 @@ def test_generated_quiz_includes_a_variant_when_the_subject_has_one(client, monk
     variant_sheet = variant.json()
     assert variant_sheet["questions"][0]["variant_kind"] is None
     assert variant_sheet["questions"][0]["question_id"] != variants[0]["question_id"]
+
+
+
+def test_frozen_network_quiz_excludes_all_questions_on_the_sheet(client):
+    quiz_id = "bank-cn-" + "c" * 32
+    bank = get_question_store()
+    ids = ["NET007", "NET021", "NET001"]
+    quiz._save_generated(quiz_id, {
+        "title": "网络旧题卷",
+        "questions": [bank.get_question(qid).model_dump(include=quiz.SNAPSHOT_FIELDS) for qid in ids],
+    })
+    sheet = client.get(f"/api/quiz/{quiz_id}").json()
+    assert all(card["variant_kind"] is None for card in sheet["questions"])
+    for qid in ids[:2]:
+        response = _create_variant(client, qid, quiz_id)
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "quiz_variant_unavailable"
+
+
+def test_generate_network_quiz_keeps_an_available_peer_outside_the_sheet(client, monkeypatch):
+    priorities = {"NET007": 0, "NET021": 1, "NET001": 2}
+    monkeypatch.setattr(quiz, "sample", lambda items, count: sorted(
+        items, key=lambda item: priorities.get(item.question_id, 3)
+    )[:count])
+
+    response = client.post("/api/quiz/generate", json={"subject": "cn", "question_count": 3})
+    assert response.status_code == 201
+    sheet = response.json()
+    ids = {question["question_id"] for question in sheet["questions"]}
+    assert len(ids) == 3
+    assert len(ids & {"NET007", "NET021"}) == 1
+    seed = next(question for question in sheet["questions"] if question["variant_kind"] == "bank")
+    variant = _create_variant(client, seed["question_id"], sheet["quiz_id"])
+    assert variant.status_code == 201
+    assert variant.json()["questions"][0]["question_id"] not in ids
