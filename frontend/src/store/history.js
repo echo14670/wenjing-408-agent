@@ -3,7 +3,29 @@ import { loadJSON, saveJSON, removeKey, uid } from '../utils/storage'
 import { normalizeHistorySession, previewHistoryImport, historyExport } from '../utils/historyExchange'
 import { buildChatMessages } from '../utils/chatMessages'
 
-const KEY = 'history:v1'
+export const HISTORY_KEY = 'history:v1'
+const KEY = HISTORY_KEY
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+function mergeMessages(previous, local, persisted) {
+  const baseline = new Map(previous.map(message => [message.message_id, message]))
+  const merged = new Map(persisted.map(message => [message.message_id, message]))
+  for (const message of local) {
+    const id = message.message_id
+    if (!merged.has(id) || !same(message, baseline.get(id))) merged.set(id, message)
+  }
+  return [...merged.values()].sort((a, b) => a.created_at.localeCompare(b.created_at))
+}
+
+function mergeSession(previous, local, persisted) {
+  const changes = Object.fromEntries(Object.entries(local)
+    .filter(([key, value]) => key !== 'messages' && !same(value, previous?.[key])))
+  return {
+    ...persisted,
+    ...changes,
+    messages: mergeMessages(previous?.messages ?? [], local.messages, persisted.messages),
+  }
+}
 function loadSessions(stored) {
   if (!Array.isArray(stored)) return []
   const sessions = stored.map(raw => {
@@ -58,28 +80,26 @@ export const useHistoryStore = defineStore('history', {
   },
 
   actions: {
-    sessionsForWrite() {
-      const stored = loadJSON(KEY, [])
+    sessionsForWrite(stored = loadJSON(KEY, [])) {
       if (JSON.stringify(stored) === this.savedSnapshot) return this.sessions
 
       // 合并本页自上次保存以来的改动，保留其他标签页新增和删除的记录。
       const previous = new Map(loadSessions(JSON.parse(this.savedSnapshot))
-        .map(session => [session.session_id, JSON.stringify(session)]))
+        .map(session => [session.session_id, session]))
       const persisted = loadSessions(stored)
       const updates = new Map(this.sessions
-        .filter(session => previous.get(session.session_id) !== JSON.stringify(session))
+        .filter(session => !same(previous.get(session.session_id), session))
         .map(session => [session.session_id, session]))
       const existingIds = new Set(persisted.map(session => session.session_id))
       const newSessions = this.sessions.filter(session =>
         !previous.has(session.session_id) && !existingIds.has(session.session_id))
-      return [...newSessions, ...persisted.map(session => updates.get(session.session_id) ?? session)]
+      return [...newSessions, ...persisted.map(session => {
+        const id = session.session_id
+        return updates.has(id) ? mergeSession(previous.get(id), updates.get(id), session) : session
+      })]
     },
 
-    saveSessions(sessions) {
-      if (!saveJSON(KEY, sessions)) {
-        this.persistenceError = '历史未能写入浏览器，请先导出备份后重试。'
-        return false
-      }
+    adoptSessions(sessions, snapshot) {
       if (sessions !== this.sessions) {
         const ids = new Set(sessions.map(session => session.session_id))
         for (const session of loadSessions(JSON.parse(this.savedSnapshot))) {
@@ -89,7 +109,21 @@ export const useHistoryStore = defineStore('history', {
         if (!ids.has(this.currentSessionId)) this.currentSessionId = null
         this.sessions = sessions
       }
-      this.savedSnapshot = JSON.stringify(sessions)
+      this.savedSnapshot = snapshot
+    },
+
+    refreshFromStorage() {
+      const stored = loadJSON(KEY, [])
+      const snapshot = JSON.stringify(stored)
+      if (snapshot !== this.savedSnapshot) this.adoptSessions(this.sessionsForWrite(stored), snapshot)
+    },
+
+    saveSessions(sessions) {
+      if (!saveJSON(KEY, sessions)) {
+        this.persistenceError = '历史未能写入浏览器，请先导出备份后重试。'
+        return false
+      }
+      this.adoptSessions(sessions, JSON.stringify(sessions))
       this.persistenceError = ''
       return true
     },
@@ -106,11 +140,13 @@ export const useHistoryStore = defineStore('history', {
       const next = normalizeHistorySession({ ...input, session_id: id || uid('s'),
         created_at: existing?.created_at ?? now, updated_at: now }, existing)
       if (this.removedSessionIds.has(id)) return next
-      if (existing) Object.assign(existing, next)
-      else this.sessions.unshift(next)
+      if (existing) {
+        next.messages = mergeMessages(existing.messages, next.messages, existing.messages)
+        Object.assign(existing, next)
+      } else this.sessions.unshift(next)
       this.currentSessionId = next.session_id
       this.persist()
-      return existing ?? next
+      return this.currentSession ?? next
     },
 
     /** 新建会话（搜索成功后调用） */
@@ -175,7 +211,7 @@ export const useHistoryStore = defineStore('history', {
 
     /** 导出：下载 JSON 文件 */
     exportJSON() {
-      return historyExport(this.sessions)
+      return historyExport(this.sessionsForWrite())
     },
 
     previewImport(text) {

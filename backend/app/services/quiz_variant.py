@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from random import choice, shuffle
 from string import ascii_uppercase
@@ -100,17 +100,21 @@ def _knowledge_points(seed: dict, questions: list[Question]) -> list[str]:
     return []
 
 
-def find_variant_source(seed: dict, subject: str, questions: list[Question]) -> VariantSource | None:
+def find_variant_source(
+    seed: dict, subject: str, questions: list[Question], *, sheet: Sequence[dict] = (),
+) -> VariantSource | None:
     points = _knowledge_points(seed, questions)
     if not points:
         return None
     for point in points:
         if template := _COMPUTED.get((subject, point)):
             return template
+    excluded_ids = {seed["question_id"], *(card["question_id"] for card in sheet)}
+    excluded_stems = {seed["stem"].strip(), *(card["stem"].strip() for card in sheet)}
     related = [
         question for question in questions
-        if question.question_id != seed["question_id"]
-        and question.stem.strip() != seed["stem"].strip()
+        if question.question_id not in excluded_ids
+        and question.stem.strip() not in excluded_stems
         and question.subject == subject
         and is_quiz_bank_question(question)
         and set(points).intersection(question.knowledge_points)

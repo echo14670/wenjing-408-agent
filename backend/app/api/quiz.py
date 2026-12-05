@@ -7,7 +7,7 @@ import os
 import re
 from functools import lru_cache
 from pathlib import Path
-from random import choice, randrange, sample
+from random import randrange, sample, shuffle
 from string import ascii_uppercase
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -95,8 +95,9 @@ def _question_sheet(quiz_id: str, version: str, snapshot: dict) -> QuizResponse:
     bank = [] if variant_sheet else get_question_store().questions
     subject = SUBJECT_NAMES[_subject_id(quiz_id)]
     questions = []
-    for question in snapshot["questions"]:
-        source = None if variant_sheet else find_variant_source(question, subject, bank)
+    cards = snapshot["questions"]
+    for question in cards:
+        source = None if variant_sheet else find_variant_source(question, subject, bank, sheet=cards)
         variant_kind = "bank" if isinstance(source, Question) else "computed" if source else None
         questions.append(QuizQuestion(
             question_id=question["question_id"],
@@ -111,6 +112,39 @@ def _question_sheet(quiz_id: str, version: str, snapshot: dict) -> QuizResponse:
         title=snapshot["title"],
         questions=questions,
     )
+
+
+def _ensure_variant_available(cards: list[dict], pool: list[dict], subject: str, bank: list[Question]) -> list[dict]:
+    # 保留已有可练题的随机卷。补题时优先保留卷内可作为母题的题目。
+    if any(find_variant_source(card, subject, bank, sheet=cards) for card in cards):
+        return cards
+    selected = cards[:]
+    other_cards = [card for card in pool if card not in cards]
+    shuffle(selected)
+    shuffle(other_cards)
+    for seed in selected + other_cards:
+        source = find_variant_source(seed, subject, bank)
+        if source is None:
+            continue
+        if isinstance(source, Question):
+            allowed = [
+                card for card in pool
+                if card["question_id"] != source.question_id and card["stem"].strip() != source.stem.strip()
+            ]
+        else:
+            allowed = pool
+        if len(allowed) < len(cards):
+            continue
+        revised = [card for card in cards if card in allowed]
+        if seed not in revised:
+            if len(revised) == len(cards):
+                revised[randrange(len(revised))] = seed
+            else:
+                revised.append(seed)
+        available = [card for card in allowed if card not in revised]
+        shuffle(available)
+        return revised + available[:len(cards) - len(revised)]
+    return cards
 
 
 @router.post("/quiz/generate", response_model=QuizResponse, status_code=status.HTTP_201_CREATED)
@@ -129,17 +163,11 @@ def generate_quiz(payload: QuizGenerateRequest) -> QuizResponse:
         )
     selected = sample(list(eligible.values()), payload.question_count)
     cards = [question.model_dump(include=SNAPSHOT_FIELDS) for question in selected]
-    # 保留原来的随机组卷。整卷没有同考点题源时，才在随机位置补入一题。
-    if not any(find_variant_source(card, subject, bank) for card in cards):
-        available = [
-            question.model_dump(include=SNAPSHOT_FIELDS)
-            for question in eligible.values()
-            if question not in selected
-        ]
-        with_variants = [card for card in available if find_variant_source(card, subject, bank)]
-        if with_variants:
-            cards[randrange(len(cards))] = choice(with_variants)
-    snapshot = {"title": f"{subject}小测", "questions": cards}
+    pool = [question.model_dump(include=SNAPSHOT_FIELDS) for question in eligible.values()]
+    snapshot = {
+        "title": f"{subject}小测",
+        "questions": _ensure_variant_available(cards, pool, subject, bank),
+    }
     return _save_generated(f"bank-{payload.subject}-{uuid4().hex}", snapshot)
 
 
@@ -169,8 +197,9 @@ def get_quiz(quiz_id: str, version: str | None = None) -> QuizResponse:
     return _question_sheet(quiz_id, version, _get_snapshot(quiz, version))
 
 
-def _find_question(quiz_id: str, version: str, question_id: str) -> dict:
-    snapshot = _get_snapshot(_get_quiz(quiz_id), version)
+def _find_question(quiz_id: str, version: str, question_id: str, *, snapshot: dict | None = None) -> dict:
+    if snapshot is None:
+        snapshot = _get_snapshot(_get_quiz(quiz_id), version)
     for question in snapshot["questions"]:
         if question["question_id"] == question_id:
             return question
@@ -209,11 +238,12 @@ def build_quiz_hint(request: QuizHintRequest) -> QuizReviewContext:
 
 @router.post("/quiz/{quiz_id}/variant", response_model=QuizResponse, status_code=status.HTTP_201_CREATED)
 def create_quiz_variant(quiz_id: str, payload: QuizQuestionRef) -> QuizResponse:
-    seed = _find_question(quiz_id, payload.version, payload.question_id)
+    snapshot = _get_snapshot(_get_quiz(quiz_id), payload.version)
+    seed = _find_question(quiz_id, payload.version, payload.question_id, snapshot=snapshot)
     subject = _subject_id(quiz_id)
     subject_name = SUBJECT_NAMES[subject]
     source = None if quiz_id.startswith("variant-") else find_variant_source(
-        seed, subject_name, get_question_store().questions,
+        seed, subject_name, get_question_store().questions, sheet=snapshot["questions"],
     )
     if source is None:
         raise HTTPException(

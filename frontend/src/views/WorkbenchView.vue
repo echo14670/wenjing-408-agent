@@ -25,6 +25,8 @@ import { useAnswerFlow } from '@/composables/useAnswerFlow'
 import { useMaterialsStore } from '@/store/materials'
 import { useSessionStore } from '@/store/session'
 import { useWjHistoryStore } from '@/store/wjHistory'
+import { HISTORY_KEY } from '@/store/history'
+import { storageKey } from '@/utils/storage'
 import { useWjMaterialsStore } from '@/store/wjMaterials'
 import { renderRich } from '@/utils/md'
 import { ATTEMPT_STATUS, DEFAULT_QUIZ_ID, quizSubjectId } from '@/utils/quiz'
@@ -83,6 +85,9 @@ const page = computed(() => {
   return ['history', 'materials', 'quizzes'].includes(route.query.view) ? route.query.view : 'home'
 })
 const onQuizPage = computed(() => page.value === 'quiz' || page.value === 'quizzes')
+watch(page, currentPage => {
+  if (currentPage === 'history') history.refreshFromStorage()
+})
 const subject = computed(() => {
   if (route.query.subject) return subjects.find(item => item.key === route.query.subject)
   if (page.value === 'quiz') {
@@ -513,7 +518,15 @@ function onEscape(event) {
   sourcesOpen.value = false
 }
 
+function onHistoryStorage(event) {
+  if (page.value === 'history' && event.storageArea === localStorage &&
+      (event.key === null || event.key === storageKey(HISTORY_KEY))) {
+    history.refreshFromStorage()
+  }
+}
+
 onMounted(() => {
+  window.addEventListener('storage', onHistoryStorage)
   mobileNav.addEventListener('change', updateNavigation)
   document.addEventListener('keydown', onEscape)
   void refreshHealth()
@@ -521,6 +534,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('storage', onHistoryStorage)
   mobileNav.removeEventListener('change', updateNavigation)
   document.removeEventListener('keydown', onEscape)
   flow.abort()

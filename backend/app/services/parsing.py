@@ -21,26 +21,36 @@ _TEXT_EXTS = {".txt", ".md", ".markdown"}
 def _extract_pdf(content: bytes) -> tuple[str, list[str]]:
     try:
         from pypdf import PdfReader
+        from pypdf.errors import FileNotDecryptedError
     except Exception:  # noqa: BLE001 - 缺依赖降级为失败项
         return "", ["PDF 解析依赖 pypdf 未安装，请安装后重试"]
 
     try:
         reader = PdfReader(io.BytesIO(content))
+    except FileNotDecryptedError:
+        return "", ["PDF 受密码保护，请解锁后重新上传"]
     except Exception as e:  # noqa: BLE001 - 加密/损坏等统一兜底
         return "", [f"PDF 无法打开：{e}"]
 
     parts: list[str] = []
     failures: list[str] = []
-    for i, page in enumerate(reader.pages, start=1):
-        try:
-            text = (page.extract_text() or "").strip()
-        except Exception as e:  # noqa: BLE001 - 单页失败不影响其他页
-            failures.append(f"第{i}页：解析异常（{e}）")
-            continue
-        if text:
-            parts.append(f"【第{i}页】\n{text}")
-        else:
-            failures.append(f"第{i}页：未提取到文本（可能为扫描图片页），需视觉模型/OCR 处理")
+    try:
+        for i, page in enumerate(reader.pages, start=1):
+            try:
+                text = (page.extract_text() or "").strip()
+            except FileNotDecryptedError:
+                raise
+            except Exception as e:  # noqa: BLE001 - 单页失败不影响其他页
+                failures.append(f"第{i}页：解析异常（{e}）")
+                continue
+            if text:
+                parts.append(f"【第{i}页】\n{text}")
+            else:
+                failures.append(f"第{i}页：未提取到文本（可能为扫描图片页），需视觉模型/OCR 处理")
+    except FileNotDecryptedError:
+        failures.append("PDF 受密码保护，请解锁后重新上传")
+    except Exception as e:  # noqa: BLE001 - pypdf 会延迟读取页目录
+        failures.append(f"PDF 无法读取页面：{e}")
     return "\n\n".join(parts), failures
 
 
@@ -84,11 +94,13 @@ def _decode_text(content: bytes) -> tuple[str, list[str]]:
 def _extract_json(content: bytes) -> tuple[str, list[str]]:
     try:
         data = json.loads(content)
+    except UnicodeDecodeError:
+        return "", ["JSON 编码无法识别，请另存为 UTF-8 后重新上传"]
     except json.JSONDecodeError as e:
         return "", [f"JSON 格式错误：{e}"]
 
     # 若为题目数组，抽取题干文本便于预览；否则返回可读 JSON 文本。
-    if isinstance(data, list) and data and isinstance(data[0], dict):
+    if isinstance(data, list) and all(isinstance(item, dict) for item in data):
         stems: list[str] = []
         for idx, item in enumerate(data, start=1):
             stem = item.get("stem") or item.get("题干") or ""

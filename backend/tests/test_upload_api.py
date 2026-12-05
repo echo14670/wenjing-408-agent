@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -59,6 +60,16 @@ def _make_blank_pdf() -> bytes:
     return buf.getvalue()
 
 
+def _make_encrypted_text_pdf(password: str) -> bytes:
+    from pypdf import PdfWriter
+
+    writer = PdfWriter(clone_from=io.BytesIO(_make_text_pdf()))
+    writer.encrypt(password, owner_password="owner-password")
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
 # 1x1 透明 PNG。
 _PNG_1PX = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
@@ -66,10 +77,12 @@ _PNG_1PX = bytes.fromhex(
 )
 
 
-def test_pdf_extracts_text(client: TestClient):
+@pytest.mark.parametrize("password", [None, ""], ids=["unencrypted", "empty-password"])
+def test_pdf_extracts_text(client: TestClient, password: str | None):
+    content = _make_text_pdf() if password is None else _make_encrypted_text_pdf(password)
     resp = client.post(
         "/api/upload",
-        files={"file": ("doc.pdf", _make_text_pdf(), "application/pdf")},
+        files={"file": ("doc.pdf", content, "application/pdf")},
     )
     assert resp.status_code == 200
     body = resp.json()
@@ -77,6 +90,18 @@ def test_pdf_extracts_text(client: TestClient):
     assert body["task_id"].startswith("task_")
     assert "Hello 408 upload" in body["extracted_text"]
     assert body["failure_details"] == []
+
+
+def test_password_protected_pdf_reports_failure(client: TestClient):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("locked.pdf", _make_encrypted_text_pdf("secret"), "application/pdf")},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == CONTRACT_KEYS
+    assert body["extracted_text"] == ""
+    assert any("密码" in detail for detail in body["failure_details"])
 
 
 def test_scanned_pdf_reports_failure(client: TestClient):
@@ -120,6 +145,30 @@ def test_json_question_bank_extracts_stems(client: TestClient):
     ).json()
     assert "某题题干" in body["extracted_text"]
     assert "第二题" in body["extracted_text"]
+
+
+def test_mixed_json_array_preserves_all_entries(client: TestClient):
+    content = '[{"stem":"示例题"}, "备注"]'.encode()
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("mixed.json", content, "application/json")},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["failure_details"] == []
+    assert json.loads(body["extracted_text"]) == [{"stem": "示例题"}, "备注"]
+
+
+def test_undecodable_json_reports_encoding_failure(client: TestClient):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("bad.json", b'["\xff"]', "application/json")},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == CONTRACT_KEYS
+    assert body["extracted_text"] == ""
+    assert any("编码" in detail for detail in body["failure_details"])
 
 
 def test_image_returns_ocr_failure(client: TestClient):
