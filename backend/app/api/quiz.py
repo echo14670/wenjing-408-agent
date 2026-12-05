@@ -7,7 +7,7 @@ import os
 import re
 from functools import lru_cache
 from pathlib import Path
-from random import sample
+from random import choice, randrange, sample
 from string import ascii_uppercase
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -116,9 +116,10 @@ def _question_sheet(quiz_id: str, version: str, snapshot: dict) -> QuizResponse:
 @router.post("/quiz/generate", response_model=QuizResponse, status_code=status.HTTP_201_CREATED)
 def generate_quiz(payload: QuizGenerateRequest) -> QuizResponse:
     subject = SUBJECT_NAMES[payload.subject]
+    bank = get_question_store().questions
     eligible = {
         q.question_id: q
-        for q in get_question_store().questions
+        for q in bank
         if q.subject == subject and is_quiz_bank_question(q)
     }
     if len(eligible) < payload.question_count:
@@ -127,10 +128,18 @@ def generate_quiz(payload: QuizGenerateRequest) -> QuizResponse:
             detail={"code": "quiz_insufficient_questions", "message": "该科符合条件的题目不足，请减少题数。"},
         )
     selected = sample(list(eligible.values()), payload.question_count)
-    snapshot = {
-        "title": f"{subject}小测",
-        "questions": [question.model_dump(include=SNAPSHOT_FIELDS) for question in selected],
-    }
+    cards = [question.model_dump(include=SNAPSHOT_FIELDS) for question in selected]
+    # 保留原来的随机组卷。整卷没有同考点题源时，才在随机位置补入一题。
+    if not any(find_variant_source(card, subject, bank) for card in cards):
+        available = [
+            question.model_dump(include=SNAPSHOT_FIELDS)
+            for question in eligible.values()
+            if question not in selected
+        ]
+        with_variants = [card for card in available if find_variant_source(card, subject, bank)]
+        if with_variants:
+            cards[randrange(len(cards))] = choice(with_variants)
+    snapshot = {"title": f"{subject}小测", "questions": cards}
     return _save_generated(f"bank-{payload.subject}-{uuid4().hex}", snapshot)
 
 

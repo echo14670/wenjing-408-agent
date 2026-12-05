@@ -82,8 +82,7 @@ try {
   const quiz = await browser.newContext({ viewport: { width: 1300, height: 900 } })
   const quizPage = await quiz.newPage()
   quizPage.on('pageerror', error => errors.push(error.message))
-  await quizPage.goto(`${base}/#/`)
-  await quizPage.getByRole('link', { name: '存储器层次结构小测' }).click()
+  await quizPage.goto(`${base}/#/quiz?quiz=co-memory-01`)
   await quizPage.waitForURL(url => url.hash.startsWith('#/quiz'))
   const radios = quizPage.getByRole('radio')
   for (const [index, letter] of ['A', 'B', 'B'].entries()) {

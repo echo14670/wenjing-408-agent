@@ -26,6 +26,7 @@ const props = defineProps({
   /** 从学习记录或 URL 传入：打开原草稿或固定成绩 */
   attemptId: { type: String, default: '' },
   focusQuestion: { type: String, default: '' },
+  variantOrigin: { type: Object, default: () => ({}) },
   /** 嵌入工作台时不需要外层大标题 */
   embedded: { type: Boolean, default: false }
 })
@@ -91,7 +92,8 @@ async function init(attemptId = props.attemptId) {
       quizId: loaded.quizId,
       version: loaded.version,
       title: loaded.title,
-      questionCount: loaded.questions.length
+      questionCount: loaded.questions.length,
+      ...props.variantOrigin
     })
     activeAttemptId.value = opened.attemptId
     quizStore.setCurrent(opened.attemptId)

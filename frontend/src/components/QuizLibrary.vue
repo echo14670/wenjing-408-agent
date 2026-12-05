@@ -7,7 +7,7 @@ import { errorText } from '@/api/errors'
 import { attemptRoute } from '@/constants/routes'
 import { useWjQuizStore } from '@/store/wjQuiz'
 import { SUBJECTS } from '@/utils/subjects'
-import { ATTEMPT_STATUS, DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE, attemptSummary } from '@/utils/quiz'
+import { ATTEMPT_STATUS, attemptSummary } from '@/utils/quiz'
 
 const props = defineProps({
   subjectKey: { type: String, default: 'co' },
@@ -57,7 +57,7 @@ async function generate() {
       <UiIcon name="spark" :size="20" />
       <div>
         <h2>怎么练同考点变式</h2>
-        <p>先打开一套小测，在任意题下点「练一道同考点变式」。做完新题可以回到原来的作答。</p>
+        <p>先从题库组卷。作答或复盘时，有题源的题目会显示「练一道同考点变式」或「练一道同考点题」。完成后可回到原卷。</p>
       </div>
     </div>
     <div class="quiz-library-launch">
@@ -85,13 +85,6 @@ async function generate() {
         </button>
         <p v-if="failure" class="wb-notice wb-warning" role="alert">{{ failure }}</p>
       </form>
-      <div class="quiz-library-card">
-        <span class="wb-set-icon"><UiIcon name="quiz" :size="19" /></span>
-        <span class="wb-note">示例题组 · 3 题</span>
-        <h2>{{ DEFAULT_QUIZ_TITLE }}</h2>
-        <p class="wb-note">练习 Cache 映射、地址划分和平均访存时间。</p>
-        <RouterLink class="wb-secondary" :to="attemptRoute('', DEFAULT_QUIZ_ID)">开始固定小测</RouterLink>
-      </div>
     </div>
 
     <section v-if="drafts.length" class="quiz-library-group" aria-labelledby="quiz-drafts-heading">
@@ -126,7 +119,7 @@ async function generate() {
 </template>
 
 <style scoped>
-.quiz-library-launch { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; }
+.quiz-library-launch { margin-top: 18px; }
 .quiz-library-card { display: grid; justify-items: start; align-content: start; gap: 9px; min-width: 0; padding: 18px; border: 1px solid var(--wb-border); border-radius: 13px; background: var(--wb-paper); }
 .quiz-library-guide { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 14px; border: 1px solid var(--wb-border); border-radius: 12px; background: var(--wb-soft); color: var(--wb-ink); }
 .quiz-library-guide > svg { flex: 0 0 auto; color: var(--wb-accent); }
@@ -141,5 +134,4 @@ async function generate() {
 .quiz-library-group h2 { margin-bottom: 8px; }
 .quiz-library-group p { margin-bottom: 8px; }
 .quiz-library-action { flex: 0 0 auto; color: var(--wb-accent); font-size: 13px; }
-@media (max-width: 620px) { .quiz-library-launch { grid-template-columns: 1fr; } }
 </style>

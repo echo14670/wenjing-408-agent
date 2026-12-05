@@ -38,7 +38,8 @@ export const useHistoryStore = defineStore('history', {
       sessions: loadSessions(stored),
       currentSessionId: null,
       persistenceError: '',
-      savedSnapshot: JSON.stringify(stored)
+      savedSnapshot: JSON.stringify(stored),
+      removedSessionIds: new Set()
     }
   },
 
@@ -57,11 +58,44 @@ export const useHistoryStore = defineStore('history', {
   },
 
   actions: {
+    sessionsForWrite() {
+      const stored = loadJSON(KEY, [])
+      if (JSON.stringify(stored) === this.savedSnapshot) return this.sessions
+
+      // 合并本页自上次保存以来的改动，保留其他标签页新增和删除的记录。
+      const previous = new Map(loadSessions(JSON.parse(this.savedSnapshot))
+        .map(session => [session.session_id, JSON.stringify(session)]))
+      const persisted = loadSessions(stored)
+      const updates = new Map(this.sessions
+        .filter(session => previous.get(session.session_id) !== JSON.stringify(session))
+        .map(session => [session.session_id, session]))
+      const existingIds = new Set(persisted.map(session => session.session_id))
+      const newSessions = this.sessions.filter(session =>
+        !previous.has(session.session_id) && !existingIds.has(session.session_id))
+      return [...newSessions, ...persisted.map(session => updates.get(session.session_id) ?? session)]
+    },
+
+    saveSessions(sessions) {
+      if (!saveJSON(KEY, sessions)) {
+        this.persistenceError = '历史未能写入浏览器，请先导出备份后重试。'
+        return false
+      }
+      if (sessions !== this.sessions) {
+        const ids = new Set(sessions.map(session => session.session_id))
+        for (const session of loadSessions(JSON.parse(this.savedSnapshot))) {
+          if (!ids.has(session.session_id)) this.removedSessionIds.add(session.session_id)
+        }
+        for (const id of ids) this.removedSessionIds.delete(id)
+        if (!ids.has(this.currentSessionId)) this.currentSessionId = null
+        this.sessions = sessions
+      }
+      this.savedSnapshot = JSON.stringify(sessions)
+      this.persistenceError = ''
+      return true
+    },
+
     persist() {
-      const saved = saveJSON(KEY, this.sessions)
-      if (saved) this.savedSnapshot = JSON.stringify(this.sessions)
-      this.persistenceError = saved ? '' : '历史未能写入浏览器，请先导出备份后重试。'
-      return saved
+      return this.saveSessions(this.sessionsForWrite())
     },
 
     /** 新旧页面共用的更新入口；省略的字段保留，显式传入的值才覆盖。 */
@@ -71,11 +105,12 @@ export const useHistoryStore = defineStore('history', {
       const now = new Date().toISOString()
       const next = normalizeHistorySession({ ...input, session_id: id || uid('s'),
         created_at: existing?.created_at ?? now, updated_at: now }, existing)
+      if (this.removedSessionIds.has(id)) return next
       if (existing) Object.assign(existing, next)
       else this.sessions.unshift(next)
       this.currentSessionId = next.session_id
       this.persist()
-      return existing ?? this.currentSession
+      return existing ?? next
     },
 
     /** 新建会话（搜索成功后调用） */
@@ -119,12 +154,19 @@ export const useHistoryStore = defineStore('history', {
     },
 
     removeSession(sessionId) {
-      this.sessions = this.sessions.filter((s) => s.session_id !== sessionId)
-      if (this.currentSessionId === sessionId) this.currentSessionId = null
-      this.persist()
+      return this.removeSessions([sessionId])
+    },
+
+    removeSessions(sessionIds) {
+      const selected = new Set(sessionIds)
+      const remaining = this.sessionsForWrite().filter(session => !selected.has(session.session_id))
+      if (!this.saveSessions(remaining)) return false
+      for (const id of selected) this.removedSessionIds.add(id)
+      return true
     },
 
     clearAll() {
+      for (const session of this.sessions) this.removedSessionIds.add(session.session_id)
       this.sessions = []
       this.currentSessionId = null
       removeKey(KEY)
@@ -154,6 +196,7 @@ export const useHistoryStore = defineStore('history', {
           throw new Error('浏览器存储写入失败，原有历史保持不变，请导出备份后重试')
         }
         this.sessions = merged
+        for (const session of current.candidates) this.removedSessionIds.delete(session.session_id)
         this.savedSnapshot = JSON.stringify(merged)
         this.persistenceError = ''
       }

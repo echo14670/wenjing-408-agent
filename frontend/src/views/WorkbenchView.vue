@@ -19,7 +19,6 @@ import { refreshModelProfiles, selectedModel } from '@/api/modelConfig'
 import { errorText } from '@/api/errors'
 import { usePracticeList } from '@/composables/usePracticeList'
 import { UNCLASSIFIED_SUBJECT, useLearningHistory } from '@/composables/useLearningHistory'
-import { attemptRoute } from '@/constants/routes'
 import { useWjPracticeStore } from '@/store/wjPractice'
 import { useWjQuizStore } from '@/store/wjQuiz'
 import { useAnswerFlow } from '@/composables/useAnswerFlow'
@@ -28,7 +27,7 @@ import { useSessionStore } from '@/store/session'
 import { useWjHistoryStore } from '@/store/wjHistory'
 import { useWjMaterialsStore } from '@/store/wjMaterials'
 import { renderRich } from '@/utils/md'
-import { ATTEMPT_STATUS, DEFAULT_QUIZ_ID, DEFAULT_QUIZ_TITLE, quizSubjectId } from '@/utils/quiz'
+import { ATTEMPT_STATUS, DEFAULT_QUIZ_ID, quizSubjectId } from '@/utils/quiz'
 import '@/styles/workbench.css'
 
 const QuizView = defineAsyncComponent(() => import('@/views/QuizView.vue'))
@@ -47,7 +46,6 @@ const flow = useAnswerFlow({ streamReplies: true })
 const { replyDraft } = flow
 const history = useWjHistoryStore()
 const quizStore = useWjQuizStore()
-const quizEntry = attemptRoute('', DEFAULT_QUIZ_ID)
 const materials = useWjMaterialsStore()
 const materialLibrary = useMaterialsStore()
 const draft = ref('')
@@ -249,7 +247,19 @@ function openArchiveRecord(record) {
 }
 
 function removeRecord(record) {
-  if (window.confirm('确定删除这条学习记录？')) history.remove(record.id)
+  if (window.confirm('确定删除这条学习记录？') && history.remove(record.id) && session.historyId === record.id) {
+    resetSession()
+  }
+}
+
+function removeSelectedRecords(records) {
+  if (!records.length || !window.confirm(`确定删除选中的 ${records.length} 条学习记录？此操作不可恢复。`)) return
+  const sessionIds = records.filter(record => record.session).map(record => record.session.id)
+  if (sessionIds.length && !history.removeSessions(sessionIds)) return
+  if (sessionIds.includes(session.historyId)) resetSession()
+  for (const record of records) {
+    if (record.attemptId) quizStore.removeAttempt(record.attemptId)
+  }
 }
 
 function removeMaterial(item) {
@@ -782,10 +792,12 @@ onBeforeUnmount(() => {
 
         <LearningHistory
           :records="filteredHistory"
-          :filtered="!!historyFilter"
+          :subject-filter="historyFilter"
           @open-session="openRecord"
           @remove-session="removeRecord"
+          @remove-selected="removeSelectedRecords"
         />
+        <p v-if="history.persistenceError" class="wb-notice wb-warning" role="alert">{{ history.persistenceError }}</p>
         <WorkbenchBackup kind="history" />
       </section>
 
@@ -1256,9 +1268,6 @@ onBeforeUnmount(() => {
         <section class="wb-sets-entry" aria-label="题单入口">
           <div class="wb-section-heading">
             <h2>题单演练</h2>
-            <RouterLink v-if="!subject || subject.key === 'co'" class="wb-link wb-set-example" :to="quizEntry">
-              {{ DEFAULT_QUIZ_TITLE }}小测 <UiIcon name="arrow-up-right" :size="13" />
-            </RouterLink>
           </div>
           <div class="wb-sets-grid">
             <RouterLink class="wb-set-card" :to="quizLibraryEntry">
@@ -1273,7 +1282,7 @@ onBeforeUnmount(() => {
               <span class="wb-set-icon wb-set-icon-sim"><UiIcon name="spark" :size="19" /></span>
               <div class="wb-set-copy">
                 <strong>同考点变式</strong>
-                <p>做题卡住时，直接从当前题生成一道经盲解复核的模拟题。</p>
+                <p>从题库小测再练同一个考点。有题源时，可做程序验算变式或已核验的同考点题。</p>
               </div>
               <UiIcon name="arrow-up-right" :size="16" class="wb-set-arrow" />
             </RouterLink>

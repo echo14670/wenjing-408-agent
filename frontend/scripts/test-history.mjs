@@ -132,6 +132,16 @@ try {
       '另一个页面的更新')
     assert.deepEqual(new Set(reloaded.sessions.map(s => s.session_id)), new Set(['A', 'B', 'C']))
   })
+  await check('另一标签页写入新会话不会恢复已删除的记录', history => {
+    history.upsertSession(record('removed'))
+    const stale = fresh()
+    const affected = fresh()
+    affected.upsertSession(record('kept'))
+    assert.equal(history.removeSessions(['removed']), true)
+    stale.upsertSession(record('new'))
+    stale.upsertSession({ ...record('removed'), userThought: '迟到的回复和从旧页面继续写入' })
+    assert.deepEqual(new Set(fresh().sessions.map(session => session.session_id)), new Set(['kept', 'new']))
+  })
   await check('升级后旧存储中的重复会话可分别保留和删除', () => {
     stored.set('wenjing:history:v1', JSON.stringify([
       { ...record('same'), session_id: 'same', stem: '第一条旧会话' },

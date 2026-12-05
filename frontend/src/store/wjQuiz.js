@@ -42,6 +42,8 @@ function normalizeAttempt(id, item) {
     total: Number(item.total) || 0,
     result: item.result ?? null,
     reviewMessages: normalizeReviewMessages(item.reviewMessages),
+    parentAttemptId: typeof item.parentAttemptId === 'string' ? item.parentAttemptId : '',
+    parentQuestionId: typeof item.parentQuestionId === 'string' ? item.parentQuestionId : '',
     createdAt: Number(item.createdAt) || Date.now(),
     updatedAt: Number(item.updatedAt) || Date.now()
   }
@@ -122,7 +124,7 @@ export const useWjQuizStore = defineStore('wjQuiz', () => {
   }
 
   /** 开始一次作答（重做也走这里，生成新 ID，旧记录保留） */
-  function createAttempt({ quizId, version, title, questionCount } = {}) {
+  function createAttempt({ quizId, version, title, questionCount, parentAttemptId = '', parentQuestionId = '' } = {}) {
     const id = uid('attempt')
     const now = Date.now()
     persist({
@@ -137,6 +139,8 @@ export const useWjQuizStore = defineStore('wjQuiz', () => {
       total: 0,
       result: null,
       reviewMessages: [],
+      parentAttemptId,
+      parentQuestionId,
       createdAt: now,
       updatedAt: now
     })
