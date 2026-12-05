@@ -60,7 +60,8 @@ async function startQuiz() {
   await quizLink.click()
   assert.equal(await page.getByRole('link', { name: '开始固定小测' }).count(), 0)
   await page.getByRole('button', { name: '生成小测' }).click()
-  await page.getByRole('link', { name: /(?:开始|继续)作答/ }).first().click()
+  await page.getByText('小测已生成。', { exact: true }).waitFor()
+  await page.getByRole('link', { name: /开始作答/ }).first().click()
 }
 const quizURL = url => url.hash.startsWith(`#/quiz?quiz=${quizId}`)
 const historyURL = new URL('#/?view=history', base).href

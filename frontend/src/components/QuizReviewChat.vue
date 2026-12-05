@@ -76,9 +76,10 @@ function stop() {
 }
 
 async function requestReply(stopped = null) {
-  const attempt = props.attempt
+  // 刚提交的追问已经写入 store，此时父组件还没有刷新 attempt 属性。
+  const attempt = quizStore.getAttempt(props.attempt?.attemptId)
   if (!attempt || active.value) return
-  const turns = stopped ? messages.value.slice(0, -1) : messages.value.slice()
+  const turns = stopped ? attempt.reviewMessages.slice(0, -1) : attempt.reviewMessages.slice()
   const previous = turns.findLast(message => message.role === 'user')
   if (!previous) return
 

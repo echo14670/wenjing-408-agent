@@ -26,9 +26,17 @@ const quizId = computed(() => typeof route.query.quiz === 'string' && route.quer
 const attempts = computed(() => quizStore.listAttempts(quizId.value)
   .filter(item => item.attemptId !== attemptId.value).slice(0, 8).map(attemptSummary))
 const focusQuestion = computed(() => typeof route.query.focus === 'string' ? route.query.focus : '')
-const parentAttempt = computed(() => typeof route.query.parent === 'string'
-  ? quizStore.getAttempt(route.query.parent) : null)
-const returnQuestion = computed(() => typeof route.query.returnTo === 'string' ? route.query.returnTo : '')
+const variantOrigin = computed(() => {
+  if (!quizId.value.startsWith('variant-')) return {}
+  const attempt = quizStore.getAttempt(attemptId.value)
+  if (attempt?.parentAttemptId) {
+    return { parentAttemptId: attempt.parentAttemptId, parentQuestionId: attempt.parentQuestionId }
+  }
+  return {
+    parentAttemptId: typeof route.query.parent === 'string' ? route.query.parent : '',
+    parentQuestionId: typeof route.query.returnTo === 'string' ? route.query.returnTo : ''
+  }
+})
 
 function onAttemptChange(id) {
   const query = { ...route.query, quiz: quizId.value }
@@ -56,16 +64,19 @@ function startVariant(paper, questionId) {
 }
 
 const parentRoute = computed(() => {
-  if (!parentAttempt.value) return null
-  const location = attemptRoute(parentAttempt.value.attemptId, parentAttempt.value.quizId)
-  if (returnQuestion.value) location.query.focus = returnQuestion.value
+  const { parentAttemptId, parentQuestionId } = variantOrigin.value
+  const parent = quizStore.getAttempt(parentAttemptId)
+  if (!parent || parent.attemptId === attemptId.value) return null
+  const location = attemptRoute(parent.attemptId, parent.quizId)
+  if (parentQuestionId) location.query.focus = parentQuestionId
   return location
 })
 </script>
 
 <template>
   <QuizPanel class="quiz-page" :key="quizId + ':' + attemptId + ':' + focusQuestion" :quiz-id="quizId"
-    :attempt-id="attemptId" :focus-question="focusQuestion" @attempt-change="onAttemptChange" @variant="startVariant">
+    :attempt-id="attemptId" :focus-question="focusQuestion" :variant-origin="variantOrigin"
+    @attempt-change="onAttemptChange" @variant="startVariant">
     <template #navigation>
       <nav class="quiz-back" aria-label="小测导航">
         <RouterLink v-if="parentRoute" class="wb-link" :to="parentRoute">
