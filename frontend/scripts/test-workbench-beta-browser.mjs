@@ -12,7 +12,7 @@ const bank = JSON.parse(await readFile(new URL('../../backend/data/questions.jso
 const questions = ['COP005', 'COP006', 'COP007'].map(id => bank.questions.find(q => q.question_id === id))
 const question = questions[1]
 const hint = '先看公式 $2^3=8$。\n\n```text\nindex = 3\n```\n\n再计算剩余位数。'
-const quizId = 'co-memory-01'
+const quizId = 'bank-co-0123456789abcdef0123456789abcdef'
 const quiz = {
   quiz_id: quizId, version: '1', title: '存储器层次结构',
   questions: questions.map(({ question_id, stem, options }) => ({ question_id, stem, options }))
@@ -36,6 +36,9 @@ function mockApi(route) {
     case '/api/chat':
       assert.equal(request.postDataJSON().question_id, 'COP006')
       return route.fulfill({ json: { reply: hint, tool_result: '', citations: [] } })
+    case '/api/quiz/generate':
+      assert.equal(request.postDataJSON().subject, 'co')
+      return route.fulfill({ status: 201, json: quiz })
     case `/api/quiz/${quizId}`:
       return route.fulfill({ json: quiz })
     case `/api/quiz/${quizId}/submit`: {
@@ -51,7 +54,14 @@ function mockApi(route) {
 }
 await page.route(url => url.pathname.startsWith('/api/'), mockApi)
 
-const quizLink = page.getByRole('link', { name: '存储器层次结构小测' })
+const quizLink = page.getByRole('link', { name: /题库演练/ })
+async function startQuiz() {
+  assert.equal(await page.getByRole('link', { name: '存储器层次结构小测' }).count(), 0)
+  await quizLink.click()
+  assert.equal(await page.getByRole('link', { name: '开始固定小测' }).count(), 0)
+  await page.getByRole('button', { name: '生成小测' }).click()
+  await page.getByRole('link', { name: /(?:开始|继续)作答/ }).first().click()
+}
 const quizURL = url => url.hash.startsWith(`#/quiz?quiz=${quizId}`)
 const historyURL = new URL('#/?view=history', base).href
 
@@ -70,7 +80,7 @@ async function dragText(locator) {
 
 try {
   await page.goto(base.href)
-  await quizLink.click()
+  await startQuiz()
   await page.waitForURL(quizURL)
   const quizRadios = page.getByRole('radio')
   await quizRadios.first().check()
@@ -79,7 +89,7 @@ try {
 
   await page.getByRole('button', { name: '返回学习工作台' }).click()
   await page.getByRole('button', { name: '计算机组成原理', exact: true }).click()
-  await quizLink.click()
+  await startQuiz()
   await page.waitForURL(quizURL)
   for (const [i, letter] of ['A', 'B', 'B'].entries()) {
     if (i) await page.getByRole('button', { name: '下一题', exact: true }).click()
@@ -100,7 +110,7 @@ try {
   await page.getByRole('link', { name: /已交卷.*2\/3/ }).click()
   await page.waitForURL(url => url.hash.includes(`attempt=${resultId}`))
   await page.getByRole('button', { name: '重做' }).waitFor()
-  console.log('通过：首页与计组小测入口、原草稿与固定成绩恢复')
+  console.log('通过：首页与计组题库组卷、原草稿与成绩恢复')
 
   await page.goto(new URL('#/?q=COP006', base).href)
   await page.getByRole('button', { name: '搜索题库' }).click()

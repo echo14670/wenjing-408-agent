@@ -31,6 +31,7 @@ export function useLearningHistory(sessions, subjects) {
         detail: `小测 · ${summary.status} · ${summary.detail} · 版本 ${summary.version}`,
         updatedAt: summary.updatedAt,
         subjectId: quizSubjectId(summary.quizId) ?? UNCLASSIFIED_SUBJECT,
+        attemptId: summary.attemptId,
         route: attemptRoute(summary.attemptId, summary.quizId)
       }
     })

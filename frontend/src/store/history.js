@@ -119,9 +119,25 @@ export const useHistoryStore = defineStore('history', {
     },
 
     removeSession(sessionId) {
-      this.sessions = this.sessions.filter((s) => s.session_id !== sessionId)
-      if (this.currentSessionId === sessionId) this.currentSessionId = null
-      this.persist()
+      return this.removeSessions([sessionId])
+    },
+
+    removeSessions(sessionIds) {
+      const selected = new Set(sessionIds)
+      const remaining = this.sessions.filter(session => !selected.has(session.session_id))
+      if (JSON.stringify(loadJSON(KEY, [])) !== this.savedSnapshot) {
+        this.persistenceError = '学习记录已在其他标签页更新，请刷新后重试。'
+        return false
+      }
+      if (!saveJSON(KEY, remaining)) {
+        this.persistenceError = '浏览器存储写入失败，请重试。'
+        return false
+      }
+      this.sessions = remaining
+      this.savedSnapshot = JSON.stringify(remaining)
+      this.persistenceError = ''
+      if (selected.has(this.currentSessionId)) this.currentSessionId = null
+      return true
     },
 
     clearAll() {

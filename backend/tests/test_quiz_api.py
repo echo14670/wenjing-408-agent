@@ -308,3 +308,34 @@ def test_old_model_variant_with_ambiguous_key_cannot_be_graded(client):
     assert result.json()["detail"]["code"] == "quiz_variant_expired"
     assert client.get(route).status_code == 410
     assert client.get(route + f'/questions/{question["question_id"]}/solution', params={"version": "1"}).status_code == 410
+
+
+@pytest.mark.parametrize(("subject", "name", "kind"), [
+    ("co", "计算机组成原理", "computed"),
+    ("cn", "计算机网络", "bank"),
+    ("ds", "数据结构", None),
+])
+def test_generated_quiz_includes_a_variant_when_the_subject_has_one(client, monkeypatch, subject, name, kind):
+    bank = get_question_store().questions
+    without_variants = {
+        q.question_id for q in bank if q.subject == name and not quiz.find_variant_source(
+            q.model_dump(include=quiz.SNAPSHOT_FIELDS), name, bank,
+        )
+    }
+    def sample_without_variants(questions, count):
+        return sorted(questions, key=lambda q: q.question_id not in without_variants)[:count]
+
+    monkeypatch.setattr(quiz, "sample", sample_without_variants)
+    sheet = client.post("/api/quiz/generate", json={"subject": subject, "question_count": 3}).json()
+    cards = sheet["questions"]
+    assert len({q["question_id"] for q in cards}) == 3
+    variants = [q for q in cards if q["variant_kind"]]
+    if kind is None:
+        assert variants == []
+        return
+    assert variants and variants[0]["variant_kind"] == kind
+    variant = _create_variant(client, variants[0]["question_id"], sheet["quiz_id"])
+    assert variant.status_code == 201
+    variant_sheet = variant.json()
+    assert variant_sheet["questions"][0]["variant_kind"] is None
+    assert variant_sheet["questions"][0]["question_id"] != variants[0]["question_id"]

@@ -59,7 +59,7 @@ async function checkTwoTabs(browser) {
     const answer = (page, letter) => page.locator('.quiz-question input[value="' + letter + '"]')
     await left.goto(quiz)
     await answer(left, 'A').check()
-    await right.getByRole('link', { name: '存储器层次结构小测' }).click()
+    await right.goto(quiz)
     await answer(right, 'B').check()
     await left.reload()
     await left.getByRole('button', { name: '第 1 题，已作答', exact: true }).click()
@@ -72,10 +72,42 @@ async function checkTwoTabs(browser) {
   }
 }
 
+async function checkOrdinaryVariant(page, base) {
+  await page.goto(new URL('/#/?view=quizzes&subject=co', base).href)
+  const generated = page.waitForResponse(response => response.url().endsWith('/api/quiz/generate') && response.ok())
+  await page.getByRole('button', { name: '生成小测' }).click()
+  const sheet = await (await generated).json()
+  const seed = sheet.questions.find(question => question.variant_kind === 'computed')
+  assert.ok(seed, '普通计组卷应至少有一道可复算的同考点题')
+  await page.getByRole('link', { name: /开始作答/ }).first().click()
+  const sourceQuestion = page.getByRole('button', { name: new RegExp(`^第 ${sheet.questions.indexOf(seed) + 1} 题`) })
+  await sourceQuestion.click()
+  await page.locator('.quiz-question input[value="B"]').check()
+  const parentId = new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('attempt')
+  const created = page.waitForResponse(response => response.url().endsWith('/variant') && response.ok())
+  await page.getByRole('button', { name: '练一道同考点变式' }).click()
+  const paper = await (await created).json()
+  await page.waitForURL(url => url.hash.includes(paper.quiz_id) && url.hash.includes('attempt='))
+  const answer = await page.request.get(new URL(
+    `/api/quiz/${paper.quiz_id}/questions/${paper.questions[0].question_id}/solution?version=${paper.version}`, base,
+  ).href)
+  assert.equal(answer.ok(), true)
+  const { answer: correct } = await answer.json()
+  await page.locator(`.quiz-question input[value="${correct}"]`).check()
+  await page.getByRole('button', { name: '交卷', exact: true }).click()
+  await page.locator('.quiz-score').getByText('1 / 1').waitFor()
+  await page.reload()
+  await page.locator('.quiz-score').getByText('1 / 1').waitFor()
+  await page.getByRole('link', { name: '返回原题和作答' }).click()
+  await page.waitForURL(url => url.hash.includes(parentId))
+  await page.locator('.quiz-question input[value="B"]:checked').waitFor()
+}
+
 for (const [channel, width] of [['chrome', 1440], ['msedge', 375]]) {
   const browser = await chromium.launch({ channel, headless: true })
   try {
-    const page = await browser.newPage({ viewport: { width, height: 950 }, acceptDownloads: true })
+    const context = await browser.newContext({ viewport: { width, height: 950 }, acceptDownloads: true })
+    const page = await context.newPage()
     page.setDefaultTimeout(12000)
     const errors = []
     let sentChat = 0
@@ -210,9 +242,43 @@ for (const [channel, width] of [['chrome', 1440], ['msedge', 375]]) {
     await answer('D').waitFor()
     assert.equal(await answer('D').isChecked(), true)
     assert.equal(sentChat, 0)
+
+    await visit('/#/?view=history&subject=co')
+    await recordList.getByRole('link', { name: /未交卷/ }).waitFor()
+    const observer = await page.context().newPage()
+    await observer.goto(new URL('/#/history', base).href)
+    await page.getByRole('button', { name: '选择', exact: true }).click()
+    const remove = page.getByRole('button', { name: '删除所选', exact: true })
+    assert.equal(await remove.isDisabled(), true)
+    await page.getByRole('checkbox', { name: '全选当前列表' }).check()
+    await page.getByRole('status').getByText('已选 3 条').waitFor()
+    await page.getByLabel('学科', { exact: true }).selectOption('os')
+    await page.getByRole('status').getByText('已选 0 条').waitFor()
+    assert.equal(await remove.isDisabled(), true)
+    await page.getByLabel('学科', { exact: true }).selectOption('co')
+    await recordList.getByRole('checkbox', { name: '选择 Alpha 历史兼容测试题' }).check()
+    await recordList.locator('li', { hasText: '未交卷' }).getByRole('checkbox').check()
+    page.once('dialog', dialog => dialog.dismiss())
+    await remove.click()
+    assert.equal(await recordList.getByRole('listitem').count(), 3)
+    page.once('dialog', dialog => dialog.accept())
+    await remove.click()
+    await page.getByRole('status').getByText('已选 0 条').waitFor()
+    assert.equal(await recordList.getByRole('listitem').count(), 1)
+    await page.getByRole('button', { name: '取消选择' }).click()
+    await recordList.getByRole('link', { name: /已交卷/ }).waitFor()
+    await observer.reload()
+    const otherList = observer.getByRole('list', { name: '本机学习记录' })
+    await otherList.getByRole('link', { name: /已交卷/ }).waitFor()
+    assert.equal(await otherList.getByText(stem, { exact: true }).count(), 0)
+    assert.equal(await otherList.getByRole('link', { name: /未交卷/ }).count(), 0)
+    await otherList.getByRole('button', { name: /^归档操作系统 1.*答疑/ }).waitFor()
+    await observer.close()
+
+    await checkOrdinaryVariant(page, base)
     assert.deepEqual(errors, [])
     await checkTwoTabs(browser)
-    console.log(`PASS ${channel} ${width}px · Alpha 备份 / 草稿与续答 / 真实判分 / 重做 / 历史成绩 / 缺失提示 / 学科归档 / 双标签草稿恢复`)
+    console.log(`PASS ${channel} ${width}px · Alpha 备份 / 草稿与续答 / 真实判分 / 重做 / 历史成绩 / 缺失提示 / 学科归档 / 批量删除 / 普通小测变式 / 双标签草稿恢复`)
   } finally {
     await browser.close()
   }

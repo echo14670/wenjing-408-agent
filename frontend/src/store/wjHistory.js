@@ -9,6 +9,7 @@ export const useWjHistoryStore = defineStore('wjHistory', () => {
   const reloadedNotice = ref(false)
   const index = computed(() => base.sessions.map(view))
   const current = computed(() => view(base.currentSession))
+  const persistenceError = computed(() => base.persistenceError)
   const storageOk = computed(() => isStorageAvailable())
   function load() { /* 数据由共享 store 读取；这里不另建一份历史。 */ }
   function getSession(id) { return view(base.sessions.find(s => s.session_id === id)) }
@@ -25,5 +26,7 @@ export const useWjHistoryStore = defineStore('wjHistory', () => {
   return { index, current, storageOk, reloadedNotice, degradation: 'none',
     hasHistory: computed(() => index.value.length > 0), load, getSession, findByQuestion,
     upsert, setCurrent, markReferenceExposed, flush: () => base.persist(),
-    remove: id => base.removeSession(id), clear: () => base.clearAll(), exportJSON: () => base.exportJSON() }
+    remove: id => base.removeSession(id), removeSessions: ids => base.removeSessions(ids),
+    persistenceError,
+    clear: () => base.clearAll(), exportJSON: () => base.exportJSON() }
 })
